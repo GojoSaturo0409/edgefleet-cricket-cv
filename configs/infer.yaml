@@ -37,8 +37,8 @@ roles:
 
 activity:
   pose_weights: yolo11m-pose.pt
-  pose_stride: 2
-  pose_imgsz: 960
+  pose_stride: 3
+  pose_imgsz: 640
   gesture: rules            # rules | learned (M3)
   gesture_model: weights/gesture_gru.pt
   video_model: null         # path to fine-tuned VideoMAE (M3); null = pose only

@@ -26,8 +26,8 @@ SNOW_MAP = {"six": "six", "wide": "wide", "no_ball": "no_ball", "noball": "no_ba
             "out": "out", "no_action": "none", "noaction": "none", "no action": "none"}
 
 
-def best_person(model, img, min_h_frac=0.3, device="cuda:0"):
-    r = model(img, imgsz=960, conf=0.3, classes=[0], device=device, half=True, verbose=False)[0]
+def best_person(model, img, min_h_frac=0.3, device="cuda:0", imgsz=640):
+    r = model(img, imgsz=imgsz, conf=0.3, classes=[0], device=device, half=True, verbose=False)[0]
     if r.keypoints is None or len(r.boxes) == 0:
         return None
     xyxy = r.boxes.xyxy.cpu().numpy()
@@ -43,7 +43,9 @@ def main() -> None:
     ap.add_argument("--labels", nargs="*", default=[])
     ap.add_argument("--data", type=Path, required=True)
     ap.add_argument("--snow", type=Path)
-    ap.add_argument("--stride", type=int, default=2)
+    ap.add_argument("--stride", type=int, default=3, help="keep = configs/infer.yaml activity.pose_stride")
+    ap.add_argument("--imgsz", type=int, default=640, help="keep = configs/infer.yaml activity.pose_imgsz")
+    ap.add_argument("--shard", default="0/1", help="i/n: process matches with index %% n == i (multi-GPU)")
     ap.add_argument("--weights", default="yolo11m-pose.pt")
     a = ap.parse_args()
     from ultralytics import YOLO
@@ -53,6 +55,9 @@ def main() -> None:
     out.mkdir(parents=True, exist_ok=True)
     rows = [r for p in a.labels for r in csv.DictReader(open(p))]
     rows.sort(key=lambda r: (r["match_id"], int(r["start_frame"])))
+    si, sn = map(int, a.shard.split("/"))
+    ms = sorted({r["match_id"] for r in rows})
+    rows = [r for r in rows if ms.index(r["match_id"]) % sn == si]
     cap, cur = None, None
     for r in rows:
         f = out / f"{r['match_id']}_{int(r['delivery_id']):04d}.npz"
@@ -71,14 +76,14 @@ def main() -> None:
             if (i - s) % a.stride:
                 continue
             ok, img = cap.retrieve()
-            kp = best_person(model, img) if ok else None
+            kp = best_person(model, img, imgsz=a.imgsz) if ok else None
             k = normalise(kp) if kp is not None else None
             kps.append(k if k is not None else np.zeros((17, 3)))
             idx.append(i)
         np.savez_compressed(f, kp=np.asarray(kps, np.float32).reshape(-1, 17, 3), frames=np.asarray(idx))
     print("windows done:", len(rows), flush=True)
 
-    if a.snow:
+    if a.snow and si == 0:
         so = a.data / "pose_seq_snow"
         so.mkdir(parents=True, exist_ok=True)
         n = 0
@@ -92,7 +97,7 @@ def main() -> None:
             img = cv2.imread(str(p))
             if img is None:
                 continue
-            kp = best_person(model, img, min_h_frac=0.2)
+            kp = best_person(model, img, min_h_frac=0.2, imgsz=a.imgsz)
             k = normalise(kp) if kp is not None else None
             if k is None:
                 continue

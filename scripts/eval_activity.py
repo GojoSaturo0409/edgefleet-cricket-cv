@@ -99,7 +99,14 @@ def main() -> None:
     ap.add_argument("--video-unmasked", nargs="*", type=Path, default=[])
     ap.add_argument("--out", type=Path, default=Path("eval"))
     ap.add_argument("--fusion-out", type=Path, default=Path("weights/fusion.joblib"))
+    ap.add_argument("--truth", type=Path, help="label table (build_labels.py); TEST is scored only on its "
+                    "label_source=human rows, with those labels")
     a = ap.parse_args()
+    truth = None
+    if a.truth:
+        truth = {(r["match_id"], r["delivery_id"]): r["label"] for r in csv.DictReader(open(a.truth))
+                 if r["split"] == "test" and r["label_source"] == "human" and r["label"] in OUTCOMES}
+        print(f"human-verified test windows: {len(truth)}")
     from sklearn.linear_model import LogisticRegression
 
     a.out.mkdir(parents=True, exist_ok=True)
@@ -112,7 +119,11 @@ def main() -> None:
         R = {s: load(a.pose[k] / f"pred_{s}.csv", "rule_") for s in ("val", "test")} if P else None
         # Common test keys
         keys = {s: sorted(set.intersection(*[set(d[s]) for d in (V, P) if d])) for s in ("val", "test")}
+        if truth is not None:
+            keys["test"] = [kk for kk in keys["test"] if kk in truth]
         lab = {s: [(V or P)[s][kk][0] for kk in keys[s]] for s in keys}
+        if truth is not None:
+            lab["test"] = [truth[kk] for kk in keys["test"]]
         variants = {}
         if V:
             variants["C1 video"] = np.stack([V["test"][kk][1] for kk in keys["test"]])
@@ -138,7 +149,8 @@ def main() -> None:
             U = load(a.video_unmasked[k] / "pred_test.csv")
             ku = [kk for kk in keys["test"] if kk in U]
             if ku:
-                variants["C1 video, score bug NOT masked"] = (np.stack([U[kk][1] for kk in ku]), [U[kk][0] for kk in ku])
+                variants["C1 video, score bug NOT masked"] = (np.stack([U[kk][1] for kk in ku]),
+                                                                    [truth[kk] if truth else U[kk][0] for kk in ku])
         for name, v in variants.items():
             probs, labels = (v if isinstance(v, tuple) else (v, lab["test"]))
             per_variant.setdefault(name, []).append(metrics(probs, labels))

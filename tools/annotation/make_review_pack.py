@@ -16,6 +16,7 @@ import argparse
 import csv
 import json
 import subprocess
+import zlib
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -75,6 +76,9 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--matches", help="comma-separated match ids (default: all with weak labels)")
     ap.add_argument("--only-events", action="store_true", help="only windows whose weak label is not normal")
+    ap.add_argument("--normal-frac", type=float, default=0.0,
+                    help="with --only-events: also keep this fraction of normal/unlabelled windows")
+    ap.add_argument("--split", help="comma-separated splits to include (default: all)")
     ap.add_argument("--workers", type=int, default=8)
     a = ap.parse_args()
     files = sorted((a.data / "weak_labels").glob("*.csv"))
@@ -85,8 +89,13 @@ def main() -> None:
     items, jobs = [], []
     for f in files:
         for r in csv.DictReader(open(f)):
-            if a.only_events and r["weak_label"] in ("", "normal"):
+            if a.split and r["split"] not in a.split.split(","):
                 continue
+            if a.only_events and r["weak_label"] in ("", "normal"):
+                # keep a deterministic share of normal/unlabelled windows: estimates segmentation precision
+                # (not_delivery) and catches events the weak labels missed
+                if (zlib.crc32(f"{r['match_id']}:{r['delivery_id']}".encode()) % 1000) >= a.normal_frac * 1000:
+                    continue
             clip = f"clips/{r['match_id']}_{int(r['delivery_id']):04d}.mp4"
             jobs.append((a.data / "raw" / f"{r['match_id']}.mp4", a.out / clip, float(r["start_s"]),
                          float(r["end_s"]) + 1.0))
