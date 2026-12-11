@@ -9,7 +9,7 @@
 #SBATCH --mem-per-cpu=3000
 #SBATCH --time=12:00:00
 # Run the full pipeline on one video (or a segment of it).
-# Submit: hpc/submit.sh hpc/infer.sbatch --export=ALL,VIDEO=<path>,OUT=<dir>,ARGS="--start 600 --duration 120"
+# Submit: VIDEO=<path> OUT=<dir> ARGS="--start 600 --duration 120" hpc/submit.sh hpc/infer.sbatch
 set -euo pipefail
 source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env

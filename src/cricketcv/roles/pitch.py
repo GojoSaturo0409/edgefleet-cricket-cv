@@ -34,15 +34,31 @@ class Pitch:
         return (x - self.cx(yc)) / self.hw(yc), v
 
 
+def grass_stats(hsv: np.ndarray) -> tuple[float, float]:
+    """Dominant outfield hue/saturation of this frame. Sunlit or dry grass drifts to yellow (H~25), lush
+    grass sits at H~35-45: fixed thresholds split one or the other, so both masks are relative to this."""
+    h, s, v = hsv[..., 0], hsv[..., 1], hsv[..., 2]
+    cand = (h >= 22) & (h <= 90) & (s >= 60) & (v >= 40)
+    if cand.mean() < 0.05:
+        return 38.0, 120.0
+    hist = np.bincount(h[cand].ravel(), minlength=180).astype(float)
+    hist = np.convolve(hist, np.ones(5) / 5, mode="same")
+    gh = float(np.argmax(hist))
+    near = cand & (np.abs(h.astype(np.int16) - int(gh)) <= 6)
+    return gh, float(np.median(s[near])) if near.any() else 120.0
+
+
 def masks(bgr: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+    gh, gs = grass_stats(hsv)
     h, s, v = hsv[..., 0].astype(np.int16), hsv[..., 1].astype(np.int16), hsv[..., 2].astype(np.int16)
-    grass = (h >= 30) & (h <= 90) & (s >= 50) & (v >= 40)
-    # Light brown / beige / pale-straw pitch: low-mid saturation, warm hue, fairly bright.
-    pitch = (((h >= 5) & (h <= 32)) | ((h >= 160) & (h <= 179))) & (s >= 20) & (s <= 150) & (v >= 110)
+    grass = (h >= gh - 6) & (h <= 90) & (s >= 50) & (v >= 40)
+    # Light brown / beige / straw pitch: warmer hue and clearly less saturated than this frame's grass, bright.
+    warm = ((h >= 5) & (h <= min(32.0, gh - 6))) | ((h >= 160) & (h <= 179))
+    pitch = warm & (s >= 20) & (s <= max(60.0, 0.85 * gs)) & (v >= 110)
     # Very worn/pale pitches can be almost grey-white: accept low-sat bright pixels too.
     pitch |= (s < 35) & (v >= 150) & (v <= 235)
-    return grass.astype(np.uint8), pitch.astype(np.uint8)
+    return grass.astype(np.uint8), (pitch & ~grass).astype(np.uint8)
 
 
 def find_pitch(bgr: np.ndarray, min_area_frac: float = 0.01) -> Pitch | None:
