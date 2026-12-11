@@ -41,7 +41,12 @@ activate_env() {
     echo "[common] env missing at $ENV_DIR on $(hostname -s): run hpc/submit.sh hpc/env_setup.sbatch" >&2
     return 1
   fi
-  set +u; source "$ENV_DIR/bin/activate"; set -u
+  # A conda-pack'ed copy (hpc/migrate.sh) ships bin/activate; a directly created prefix env does not.
+  if [[ -f "$ENV_DIR/bin/activate" ]]; then
+    set +u; source "$ENV_DIR/bin/activate"; set -u
+  else
+    export PATH=$ENV_DIR/bin:$PATH CONDA_PREFIX=$ENV_DIR
+  fi
   export PYTHONPATH=$REPO/src${PYTHONPATH:+:$PYTHONPATH}
   echo "[common] python=$(which python) node=$(hostname -s) gpus=${CUDA_VISIBLE_DEVICES:-none} job=${SLURM_JOB_ID:-}"
 }
