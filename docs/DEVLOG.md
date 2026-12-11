@@ -16,3 +16,19 @@ development" section is built from this file.
   frames must be rebuilt from ~65 source videos (scripts/rebuild_fpv_dataset.py).
 - 32 candidate videos from official channels (NZC, ECB, CWI, MLC, SA20, county, BBL, cricket.com.au);
   89 h total; split by match 21/5/6 (train/val/test).
+
+## 2026-12-12 (Sat, early) — M0 cont.
+- Env build #3 failed at the CUDA smoke test: an unconstrained `pip install -r requirements.txt` upgraded torch to
+  2.15 (CUDA 13 wheels), but Ada's driver is 12.8 ("driver too old"). Fix: `constraints.txt` (torch 2.5.1,
+  torchvision 0.20.1, numpy<2, pandas<3, onnxruntime-gpu<1.21) passed with `-c` to every pip call; the env script
+  now repairs an existing env in place (drop all nvidia-*/cuda-* wheels, force-reinstall cu121 torch) instead of a
+  60-min rebuild. CPU `onnxruntime` pulled in by rtmlib shadows `onnxruntime-gpu` -> uninstalled explicitly.
+- QoS `medium` caps a user at **20 submitted jobs**: a 32-task array is rejected outright. Downloads and
+  auto-labelling now run as single jobs with internal parallelism (`xargs -P 6`) and skip finished items.
+- A conda prefix env has no `bin/activate` (only conda-pack'ed copies do): `activate_env` sets PATH directly.
+- Downloads from gnode049: ~50 MB/s aggregate with 6 parallel yt-dlp -> ~130 GB in < 1 h.
+- gnode049 has 4 GPUs but other users hold 3 of them: GPU-heavy M3 jobs may need data copied to a second
+  gnode045+ node with `hpc/migrate.sh`.
+- Added evaluation tooling ahead of the data: role ablation (re-runs `refine_shot` offline in det/geo/geo_temp
+  modes on identical detections), segmentation P/R (GT release marks + review verdicts), CLEAR-MOT/IDF1
+  (own implementation, unit-tested) on sparse hand-corrected track GT, DINOv2 linear-probe view classifier.
