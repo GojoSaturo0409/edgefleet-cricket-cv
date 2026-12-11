@@ -72,7 +72,7 @@ def main() -> None:
         w.writerows(rows)
     summary = {"rows": len(rows), "counts": {" / ".join(k): v for k, v in sorted(stats.items())},
                "weak_vs_human": {" / ".join(k): v for k, v in sorted(agree.items())}}
-    (out.parent / "windows_summary.json").write_text(json.dumps(summary, indent=2))
+    (out.parent / f"{out.stem}_summary.json").write_text(json.dumps(summary, indent=2))
     print(json.dumps(summary, indent=2))
 
 

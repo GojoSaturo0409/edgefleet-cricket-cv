@@ -27,5 +27,6 @@ one() {
 export -f one; export FORCE=${FORCE:-}
 # pass 1 (ffmpeg decode + histograms) is CPU-bound; OCR shares the one GPU: run PAR matches at once.
 echo $MATCHES | tr ' ' '\n' | xargs -P "${PAR:-5}" -I{} bash -c 'one {}'
-python scripts/build_labels.py --data "$DATA" || true
+python scripts/build_labels.py --data "$DATA" || true   # windows.csv: TEST human-only (for metrics)
+python scripts/build_labels.py --data "$DATA" --no-test-human-only --out "$DATA/labels/windows_all.csv" || true  # training input; weak TEST rows only yield predictions
 echo "AUTOLABEL DONE"
