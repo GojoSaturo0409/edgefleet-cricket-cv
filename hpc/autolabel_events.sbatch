@@ -5,8 +5,8 @@
 #SBATCH --qos=medium
 #SBATCH --exclude=gnode[001-012,016-017,020-023,025-038,040-044]
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=6
-#SBATCH --mem-per-cpu=3000
+#SBATCH --cpus-per-task=16
+#SBATCH --mem-per-cpu=3500
 #SBATCH --time=24:00:00
 # Segment + score-bug OCR + Cricsheet alignment, looping over every match whose video is present
 # (one job: QoS medium caps a user at 20 submitted jobs). Done matches are skipped; resubmit
@@ -16,11 +16,16 @@ source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env
 cd "$REPO"
 MATCHES=${MATCHES:-$(python -c "import csv;print(' '.join(r['match_id'] for r in csv.DictReader(open('data/sources.csv'))))")}
-for MATCH in $MATCHES; do
-  [[ -f "$DATA/raw/$MATCH.mp4" ]] || { echo "skip $MATCH (no video yet)"; continue; }
-  [[ -f "$DATA/weak_labels/$MATCH.csv" ]] && { echo "skip $MATCH (done)"; continue; }
-  echo "== $MATCH $(date +%T)"
+one() {
+  local MATCH=$1
+  [[ -f "$DATA/raw/$MATCH.mp4" ]] || { echo "skip $MATCH (no video yet)"; return; }
+  [[ -f "$DATA/weak_labels/$MATCH.csv" && -z "${FORCE:-}" ]] && { echo "skip $MATCH (done)"; return; }
+  echo "== start $MATCH $(date +%T)"
   python scripts/autolabel_events.py --match "$MATCH" --data "$DATA" --cricsheet "$DATA/public/cricsheet" \
-    || echo "FAIL $MATCH"
-done
+    > "$LOGS/autolabel_$MATCH.log" 2>&1 && echo "ok $MATCH $(date +%T)" || echo "FAIL $MATCH (see $LOGS/autolabel_$MATCH.log)"
+}
+export -f one; export FORCE=${FORCE:-}
+# pass 1 (ffmpeg decode + histograms) is CPU-bound; OCR shares the one GPU: run PAR matches at once.
+echo $MATCHES | tr ' ' '\n' | xargs -P "${PAR:-5}" -I{} bash -c 'one {}'
+python scripts/build_labels.py --data "$DATA" || true
 echo "AUTOLABEL DONE"
