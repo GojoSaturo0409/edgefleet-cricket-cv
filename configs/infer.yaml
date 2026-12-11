@@ -1,0 +1,55 @@
+# End-to-end inference config (scripts/infer.py). Override any key on the CLI: key.sub=value
+seed: 0
+device: "cuda:0"           # "cpu" works (slowly)
+
+segmentation:
+  analysis_width: 256       # pass-1 decode size (ffmpeg downscale) for shot/view analysis
+  analysis_height: 144
+  shot_detector: hist       # hist | transnetv2 (M2)
+  hist_threshold: 0.45      # Bhattacharyya distance between consecutive HSV histograms
+  min_shot_frames: 8
+  view_classifier: heuristic   # heuristic | probe (DINOv2 linear probe, M2)
+  view_probe_weights: weights/view_probe.pt
+  view_stride: 3            # classify every Nth frame, majority-vote per shot
+  min_fpv_seconds: 1.5      # FPV shots shorter than this are not delivery starts
+  window_max_seconds: 12.0  # delivery window = FPV shot + follow-up, capped
+  fpv_min_seconds_between: 8.0  # suppress duplicate deliveries (e.g. replays of the same ball)
+
+detection:
+  weights: yolo11m.pt       # COCO-pretrained (M1); fine-tuned role detector later (weights/role_yolo11m.pt)
+  role_classes: false       # true when weights predict the 5 role classes directly
+  imgsz: 1280
+  conf: 0.25
+  iou: 0.6
+  half: true
+  scope: windows            # windows = only frames inside delivery windows; all = every frame
+  stride: 1
+
+tracking:
+  tracker_cfg: configs/tracker_botsort.yaml
+  reset_on_shot: true       # IDs are only meaningful inside a shot
+
+roles:
+  use_geometry: true
+  use_temporal_vote: true
+  ema_alpha: 0.3
+  max_umpires: 2
+
+activity:
+  pose_weights: yolo11m-pose.pt
+  pose_stride: 2
+  pose_imgsz: 960
+  gesture: rules            # rules | learned (M3)
+  gesture_model: weights/gesture_gru.pt
+  video_model: null         # path to fine-tuned VideoMAE (M3); null = pose only
+  fusion_model: null        # path to fused logistic regression (M4)
+  min_signal_conf: 0.35     # below this the delivery is "normal"
+  mask_scorebug: true
+
+render:
+  enabled: true
+  banner_seconds: 3.0
+  crf: 23
+  preset: veryfast
+  keep_audio: true
+  timeline: true

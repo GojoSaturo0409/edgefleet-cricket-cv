@@ -1,0 +1,28 @@
+# HPC configuration (IIIT Hyderabad "Ada" cluster). Read by hpc/*.sbatch via scripts/hpc_vars.sh
+# and by humans. Nothing here is secret.
+cluster: ada
+login_host: ada-gw1            # ssh <user>@ada-gw1
+user: rahulsingal
+scheduler: slurm
+account: research
+qos: medium                    # per-user cap: 4 GPUs, 40 CPUs, 125 GB RAM, 4-day wall
+partition: u22
+exclude_nodes: "gnode[001-012,016-017,020-023,025-038,040-044]"   # every existing node <= gnode044 (SLURM rejects non-existent names); always run on gnode045+
+gpu:
+  type: "RTX 2080 Ti"          # Turing sm_75, 11 GB; fp16 AMP OK, no bf16
+  per_node: 4
+  max_per_user: 4
+cpus_per_gpu: 9
+mem_per_cpu_mb: 3000           # partition MaxMemPerCPU
+data_node: gnode049             # all jobs pinned here via hpc/submit.sh (--nodelist); change + hpc/migrate.sh if congested
+storage:
+  data_root: /scratch/rahulsingal/edgefleet   # node-local SSD on DATA_NODE: data/, weights/, runs/, cache/
+  env_dir: /scratch/rahulsingal/envs/cricketcv
+  code_and_logs: /home2/rahulsingal/edgefleet # {repo,logs}; home is visible from every node but only ~4.6 GB free
+  share1_note: "/share1/rahulsingal is over its 100 GB quota (pre-existing data), so it is not used"
+env:
+  manager: conda                # ~/miniconda3 on Ada, packages cached in /scratch
+  name: cricketcv
+internet_on_compute_nodes: true # verified: huggingface.co and youtube.com reachable, no proxy
+github_user: GojoSaturo0409
+repo: edgefleet-cricket-cv

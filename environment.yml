@@ -1,0 +1,14 @@
+name: cricketcv
+channels:
+  - conda-forge
+dependencies:
+  - python=3.10
+  - pip
+  - ffmpeg
+  - nodejs>=20          # JS runtime for yt-dlp YouTube extraction
+  - pip:
+      - --extra-index-url https://download.pytorch.org/whl/cu121
+      - torch==2.5.1
+      - torchvision==0.20.1
+      - -r requirements.txt
+      - -e .

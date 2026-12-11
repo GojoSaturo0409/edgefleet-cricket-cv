@@ -1,0 +1,24 @@
+__pycache__/
+*.pyc
+*.egg-info/
+.pytest_cache/
+# never commit footage, frames, weights or run outputs
+data/raw/
+data/frames/
+data/public/
+data/labels_cache/
+*.mp4
+*.mkv
+*.webm
+*.pt
+*.pth
+*.onnx
+*.engine
+*.safetensors
+weights/
+runs/
+out/
+outputs/
+wandb/
+# demo/sample videos are allowed explicitly
+!samples/videos/*.mp4

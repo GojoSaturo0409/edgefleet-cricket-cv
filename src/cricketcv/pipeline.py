@@ -1,0 +1,283 @@
+"""End-to-end orchestration: video -> shots/views -> delivery windows -> detection+tracking+roles -> umpire
+signal (+ video model) -> outcome -> annotated MP4, frames.jsonl/csv, events.json.
+
+Three passes over the video:
+  1. downscaled decode (ffmpeg) for shot boundaries + view labels  -> delivery windows
+  2. full-res decode of the frames in scope: detection, tracking, pitch geometry, umpire pose
+  3. re-decode + render overlays and write the per-frame exports
+"""
+from __future__ import annotations
+
+import json
+import time
+from collections import Counter
+from pathlib import Path
+
+import cv2
+import numpy as np
+from tqdm import tqdm
+
+from cricketcv import OUTCOMES, ROLES
+from cricketcv.activity.outcome import combine, gesture_to_outcome_probs
+from cricketcv.activity.pose_rules import GESTURES, classify_sequence, normalise
+from cricketcv.io.video import FFmpegWriter, FrameReader, iter_small_frames, probe
+from cricketcv.io.writers import FrameWriter, write_events
+from cricketcv.roles.assign import refine_shot
+from cricketcv.roles.geometry import geometry_prior
+from cricketcv.roles.pitch import Pitch, find_pitch
+from cricketcv.segmentation.shots import boundaries_from_hists, frame_hist, shots_from_cuts
+from cricketcv.segmentation.views import build_view_classifier
+from cricketcv.segmentation.windows import delivery_windows, smooth_views
+
+
+def _log(msg: str) -> None:
+    print(f"[cricketcv {time.strftime('%H:%M:%S')}] {msg}", flush=True)
+
+
+# ----------------------------------------------------------------------------------------------- pass 1
+def segment(video: str, cfg, info) -> tuple[list, list, dict]:
+    sc = cfg.segmentation
+    vc = build_view_classifier(cfg)
+    hists, views = [], {}
+    t0 = time.time()
+    for i, small in enumerate(tqdm(iter_small_frames(video, sc.analysis_width, sc.analysis_height),
+                                   total=info.n_frames, desc="pass1 segment", mininterval=10)):
+        hists.append(frame_hist(small))
+        if i % sc.view_stride == 0:
+            views[i] = vc.predict(small)
+    n = len(hists)
+    cuts = boundaries_from_hists(np.stack(hists), sc.hist_threshold, sc.min_shot_frames)
+    shots = shots_from_cuts(cuts, n)
+    for s in shots:
+        votes = Counter(views[i][0] for i in range(s.start, s.end) if i in views)
+        if votes:
+            v, c = votes.most_common(1)[0]
+            s.view, s.view_conf = v, c / sum(votes.values())
+    shots = smooth_views(shots)
+    wins = delivery_windows(shots, info.fps, sc.min_fpv_seconds, sc.window_max_seconds, sc.fpv_min_seconds_between)
+    stats = {"pass1_s": time.time() - t0, "frames": n, "shots": len(shots), "deliveries": len(wins),
+             "views": dict(Counter(s.view for s in shots))}
+    _log(f"pass1: {stats}")
+    return shots, wins, stats
+
+
+# ----------------------------------------------------------------------------------------------- pass 2
+class Analyzer:
+    def __init__(self, cfg):
+        from ultralytics import YOLO
+
+        from cricketcv.detection.detector import PersonTracker, resolve_weights
+
+        d, t, a = cfg.detection, cfg.tracking, cfg.activity
+        self.cfg = cfg
+        self.tracker = PersonTracker(d.weights, t.tracker_cfg, d.imgsz, d.conf, d.iou, d.half, cfg.device,
+                                     d.role_classes)
+        self.pose = YOLO(resolve_weights(a.pose_weights))
+        self.pose_kw = dict(imgsz=a.pose_imgsz, conf=0.3, device=cfg.device, half=cfg.device != "cpu",
+                            verbose=False, classes=[0])
+
+    def umpire_pose(self, frame: np.ndarray) -> np.ndarray | None:
+        """Keypoints of the most likely signalling umpire in a follow-up shot: the largest, well-framed person."""
+        r = self.pose(frame, **self.pose_kw)[0]
+        if r.keypoints is None or len(r.boxes) == 0:
+            return None
+        H = frame.shape[0]
+        xyxy = r.boxes.xyxy.cpu().numpy()
+        h = xyxy[:, 3] - xyxy[:, 1]
+        i = int(np.argmax(h))
+        if h[i] < 0.3 * H:
+            return None
+        kp = np.concatenate([r.keypoints.xy[i].cpu().numpy(), r.keypoints.conf[i].cpu().numpy()[:, None]], 1)
+        return normalise(kp)
+
+
+def analyse(video: str, cfg, info, shots, wins) -> tuple[list, dict, dict]:
+    """Returns per-frame records (None outside scope), per-window pose sequences, stats."""
+    an = Analyzer(cfg)
+    N = shots[-1].end if shots else 0   # frame count as decoded by ffmpeg in pass 1 (metadata can be off)
+    frame_shot = np.zeros(N + 1, int)
+    for s in shots:
+        frame_shot[s.start:s.end] = s.shot_id
+    frame_win = np.full(N + 1, -1)
+    for w in wins:
+        frame_win[w.start:w.end] = w.delivery_id
+    in_scope = np.ones(N + 1, bool) if cfg.detection.scope == "all" else frame_win >= 0
+    view_of = {s.shot_id: s.view for s in shots}
+
+    recs: list[dict | None] = [None] * N
+    pose_seq: dict[int, list] = {w.delivery_id: [] for w in wins}
+    pose_frames: dict[int, list] = {w.delivery_id: [] for w in wins}
+    fpv_end = {w.delivery_id: w.fpv_end for w in wins}
+    shot_buf: list[dict] = []
+    cur_shot, pitch, last_pitch_i = -1, None, -10**9
+    reader = FrameReader(video)
+    t0, n_det = time.time(), 0
+    det_time = 0.0
+
+    def flush():
+        if shot_buf:
+            mode = "geo_temp" if cfg.roles.use_temporal_vote else ("geo" if cfg.roles.use_geometry else "det")
+            refine_shot(shot_buf, mode, cfg.roles.max_umpires)
+            shot_buf.clear()
+
+    for i in tqdm(range(len(recs)), desc="pass2 analyse", mininterval=10):
+        frame = reader.read(decode=bool(in_scope[i]))
+        if frame is None:
+            recs = recs[:i]
+            break
+        sid = int(frame_shot[i])
+        if sid != cur_shot:
+            flush()
+            cur_shot, pitch, last_pitch_i = sid, None, -10**9
+            if cfg.tracking.reset_on_shot:
+                an.tracker.reset()
+        if not in_scope[i] or i % cfg.detection.stride:
+            continue
+        ts = time.time()
+        dets = an.tracker(frame)
+        H = frame.shape[0]
+        view = view_of.get(sid, "unknown")
+        if view == "fpv" and cfg.roles.use_geometry:
+            if i - last_pitch_i >= 10:
+                scale = 640 / frame.shape[1]
+                p = find_pitch(cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
+                if p is not None:
+                    pitch = Pitch(p.top / scale, p.bottom / scale, np.array([p.cx_coef[0], p.cx_coef[1] / scale]),
+                                  np.array([p.hw_coef[0], p.hw_coef[1] / scale]), p.area_frac, p.score)
+                last_pitch_i = i
+            geo = np.stack([geometry_prior(b, pitch, H) for b in dets.xyxy]) if len(dets.xyxy) else \
+                np.zeros((0, len(ROLES)))
+        else:
+            geo = np.full((len(dets.xyxy), len(ROLES)), 1.0 / len(ROLES))
+            if not cfg.detection.role_classes:  # COCO weights outside FPV: no evidence for a role
+                geo[:] = 0.02
+                geo[:, ROLES.index("other")] = 0.92
+        rec = {"tracks": dets.track_id.tolist(), "xyxy": dets.xyxy, "conf": dets.conf, "det_probs": dets.role_probs,
+               "geo_probs": geo}
+        recs[i] = rec
+        shot_buf.append(rec)
+        did = int(frame_win[i])
+        if did >= 0 and i >= fpv_end[did] and view != "fpv" and (i - fpv_end[did]) % cfg.activity.pose_stride == 0:
+            pose_seq[did].append(an.umpire_pose(frame))
+            pose_frames[did].append(i)
+        det_time += time.time() - ts
+        n_det += 1
+    flush()
+    reader.release()
+    stats = {"pass2_s": time.time() - t0, "frames_analysed": n_det,
+             "analysis_fps": n_det / det_time if det_time else 0.0}
+    _log(f"pass2: {stats}")
+    return recs, {"seq": pose_seq, "frames": pose_frames}, stats
+
+
+# ----------------------------------------------------------------------------------------------- outcomes
+def classify_windows(cfg, info, wins, pose) -> list[dict]:
+    video_model = None
+    if cfg.activity.video_model:
+        from cricketcv.activity.video_model import VideoOutcomeModel
+
+        video_model = VideoOutcomeModel(cfg.activity.video_model, cfg.device)
+    fusion = None
+    if cfg.activity.fusion_model:
+        import joblib
+
+        fusion = joblib.load(cfg.activity.fusion_model)
+    out = []
+    for w in wins:
+        seq = pose["seq"][w.delivery_id]
+        eff_fps = info.fps / cfg.activity.pose_stride
+        gp, sig_idx = classify_sequence(seq, eff_fps)
+        pose_p = gesture_to_outcome_probs(gp)
+        video_p = video_model.predict(info.path, w.start, w.end, w.fpv_end) if video_model else None
+        outcome, conf, p = combine(pose_p, video_p, fusion, cfg.activity.min_signal_conf)
+        sig_frame = pose["frames"][w.delivery_id][sig_idx] if sig_idx is not None else None
+        out.append({
+            "delivery_id": w.delivery_id, "start_frame": int(w.start), "end_frame": int(w.end),
+            "start_s": round(w.start / info.fps, 3), "end_s": round(w.end / info.fps, 3),
+            "fpv_shot_id": w.fpv_shot_id, "outcome": outcome, "outcome_conf": round(conf, 4),
+            "boundary": outcome in ("boundary_four", "boundary_six"),
+            "probs": {k: round(float(v), 4) for k, v in zip(OUTCOMES, p)},
+            "stream_probs": {
+                "video": None if video_p is None else {k: round(float(v), 4) for k, v in zip(OUTCOMES, video_p)},
+                "pose": {k: round(float(v), 4) for k, v in zip(OUTCOMES, pose_p)},
+            },
+            "gesture_probs": {k: round(float(v), 4) for k, v in zip(GESTURES, gp)},
+            "umpire_signal_frame": None if sig_frame is None else int(sig_frame),
+        })
+    return out
+
+
+# ----------------------------------------------------------------------------------------------- pass 3
+def export(video: str, out_dir: Path, cfg, info, shots, wins, recs, deliveries, analysis_fps: float) -> None:
+    frame_shot = {}
+    for s in shots:
+        for f in range(s.start, s.end):
+            frame_shot[f] = (s.shot_id, s.view)
+    frame_win = np.full(len(recs) + 1, -1)
+    for w in wins:
+        frame_win[w.start:w.end] = w.delivery_id
+    # Banner: from the umpire signal (or window end - 1 s) for banner_seconds.
+    banners = []
+    for d in deliveries:
+        s = d["umpire_signal_frame"] or max(d["start_frame"], d["end_frame"] - int(info.fps))
+        banners.append((s, s + int(cfg.render.banner_seconds * info.fps), d["outcome"], d["outcome_conf"]))
+    fw = FrameWriter(out_dir)
+    writer = None
+    cap = None
+    if cfg.render.enabled:
+        writer = FFmpegWriter(out_dir / "output.mp4", info.width, info.height, info.fps, cfg.render.crf,
+                              cfg.render.preset)
+        cap = cv2.VideoCapture(video)
+    for i in tqdm(range(len(recs)), desc="pass3 export", mininterval=10):
+        sid, view = frame_shot.get(i, (0, "unknown"))
+        did = int(frame_win[i])
+        rec = {"frame": i, "time_s": round(i / info.fps, 3), "shot_id": int(sid), "view": view,
+               "delivery_id": None if did < 0 else did, "persons": []}
+        r = recs[i]
+        if r is not None:
+            for k in range(len(r["tracks"])):
+                rec["persons"].append({
+                    "track_id": int(r["tracks"][k]), "role": ROLES[int(r["role"][k])],
+                    "role_conf": round(float(r["role_conf"][k]), 4), "det_conf": round(float(r["conf"][k]), 4),
+                    "bbox_xyxy": [round(float(v), 1) for v in r["xyxy"][k]]})
+        fw.write(rec)
+        if writer is not None:
+            ok, img = cap.read()
+            if not ok:
+                break
+            banner = None
+            for (b0, b1, oc, cf) in banners:
+                if b0 <= i < b1:
+                    banner = (oc, cf, (i - b0) / max(b1 - b0, 1))
+            from cricketcv.viz.render import render_frame
+
+            writer.write(render_frame(img, rec, banner, analysis_fps, len(recs), deliveries, cfg.render.timeline))
+    fw.close()
+    if writer is not None:
+        cap.release()
+        writer.close(audio_src=video if cfg.render.keep_audio else None)
+
+
+def run(video: str | Path, out_dir: str | Path, cfg) -> dict:
+    video, out_dir = str(video), Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    info = probe(video)
+    _log(f"{video}: {info.width}x{info.height} @ {info.fps:.2f} fps, {info.n_frames} frames")
+    shots, wins, s1 = segment(video, cfg, info)
+    recs, pose, s2 = analyse(video, cfg, info, shots, wins)
+    deliveries = classify_windows(cfg, info, wins, pose)
+    t3 = time.time()
+    export(video, out_dir, cfg, info, shots, wins, recs, deliveries, s2["analysis_fps"])
+    s3 = {"pass3_s": time.time() - t3}
+    from omegaconf import OmegaConf
+
+    events = {"video": Path(video).name, "fps": info.fps, "n_frames": len(recs), "width": info.width,
+              "height": info.height, "config": OmegaConf.to_container(cfg, resolve=True),
+              "runtime": {**s1, **s2, **s3}, "shots": [s.to_dict() for s in shots], "deliveries": deliveries}
+    write_events(out_dir / "events.json", events)
+    _log(f"done -> {out_dir} ({len(deliveries)} deliveries: {dict(Counter(d['outcome'] for d in deliveries))})")
+    return events
+
+
+def summary_line(events: dict) -> str:
+    return json.dumps({d["delivery_id"]: [d["outcome"], d["outcome_conf"]] for d in events["deliveries"]})

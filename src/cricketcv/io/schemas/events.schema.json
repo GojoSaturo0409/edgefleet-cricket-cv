@@ -1,0 +1,39 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Delivery events (events.json)",
+  "type": "object",
+  "required": ["video", "fps", "n_frames", "deliveries"],
+  "properties": {
+    "video": {"type": "string"},
+    "fps": {"type": "number"},
+    "n_frames": {"type": "integer"},
+    "config": {"type": "object"},
+    "shots": {"type": "array"},
+    "deliveries": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["delivery_id", "start_frame", "end_frame", "outcome", "outcome_conf", "probs", "stream_probs", "umpire_signal_frame"],
+        "properties": {
+          "delivery_id": {"type": "integer"},
+          "start_frame": {"type": "integer"},
+          "end_frame": {"type": "integer"},
+          "start_s": {"type": "number"},
+          "end_s": {"type": "number"},
+          "outcome": {"enum": ["normal", "wide", "leg_bye", "boundary_four", "boundary_six", "wicket", "no_ball"]},
+          "outcome_conf": {"type": "number", "minimum": 0, "maximum": 1},
+          "boundary": {"type": "boolean"},
+          "probs": {"type": "object", "additionalProperties": {"type": "number"}},
+          "stream_probs": {
+            "type": "object",
+            "properties": {
+              "video": {"type": ["object", "null"]},
+              "pose": {"type": ["object", "null"]}
+            }
+          },
+          "umpire_signal_frame": {"type": ["integer", "null"]}
+        }
+      }
+    }
+  }
+}
