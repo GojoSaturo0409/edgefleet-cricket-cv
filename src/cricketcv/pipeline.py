@@ -73,8 +73,32 @@ class Analyzer:
         self.tracker = PersonTracker(d.weights, t.tracker_cfg, d.imgsz, d.conf, d.iou, d.half, cfg.device,
                                      d.role_classes)
         self.pose = YOLO(resolve_weights(a.pose_weights))
+        self.new_shot()
         self.pose_kw = dict(imgsz=a.pose_imgsz, conf=0.3, device=cfg.device, half=cfg.device != "cpu",
                             verbose=False, classes=[0])
+
+    def new_shot(self) -> None:
+        self.pitch, self.last_pitch_i = None, -10**9
+
+    def geo_probs(self, frame: np.ndarray, dets, view: str, i: int) -> np.ndarray:
+        """(N, 5) geometry-prior role probabilities for the detections of frame i (pitch re-estimated every 10 f)."""
+        cfg, H = self.cfg, frame.shape[0]
+        if view == "fpv" and cfg.roles.use_geometry:
+            if i - self.last_pitch_i >= 10:
+                scale = 640 / frame.shape[1]
+                p = find_pitch(cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
+                if p is not None:
+                    self.pitch = Pitch(p.top / scale, p.bottom / scale,
+                                       np.array([p.cx_coef[0], p.cx_coef[1] / scale]),
+                                       np.array([p.hw_coef[0], p.hw_coef[1] / scale]), p.area_frac, p.score)
+                self.last_pitch_i = i
+            return np.stack([geometry_prior(b, self.pitch, H) for b in dets.xyxy]) if len(dets.xyxy) else \
+                np.zeros((0, len(ROLES)))
+        geo = np.full((len(dets.xyxy), len(ROLES)), 1.0 / len(ROLES))
+        if not cfg.detection.role_classes:  # COCO weights outside FPV: no evidence for a role
+            geo[:] = 0.02
+            geo[:, ROLES.index("other")] = 0.92
+        return geo
 
     def umpire_pose(self, frame: np.ndarray) -> np.ndarray | None:
         """Keypoints of the most likely signalling umpire in a follow-up shot: the largest, well-framed person."""
@@ -109,7 +133,7 @@ def analyse(video: str, cfg, info, shots, wins) -> tuple[list, dict, dict]:
     pose_frames: dict[int, list] = {w.delivery_id: [] for w in wins}
     fpv_end = {w.delivery_id: w.fpv_end for w in wins}
     shot_buf: list[dict] = []
-    cur_shot, pitch, last_pitch_i = -1, None, -10**9
+    cur_shot = -1
     reader = FrameReader(video)
     t0, n_det = time.time(), 0
     det_time = 0.0
@@ -128,30 +152,16 @@ def analyse(video: str, cfg, info, shots, wins) -> tuple[list, dict, dict]:
         sid = int(frame_shot[i])
         if sid != cur_shot:
             flush()
-            cur_shot, pitch, last_pitch_i = sid, None, -10**9
+            cur_shot = sid
+            an.new_shot()
             if cfg.tracking.reset_on_shot:
                 an.tracker.reset()
         if not in_scope[i] or i % cfg.detection.stride:
             continue
         ts = time.time()
         dets = an.tracker(frame)
-        H = frame.shape[0]
         view = view_of.get(sid, "unknown")
-        if view == "fpv" and cfg.roles.use_geometry:
-            if i - last_pitch_i >= 10:
-                scale = 640 / frame.shape[1]
-                p = find_pitch(cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
-                if p is not None:
-                    pitch = Pitch(p.top / scale, p.bottom / scale, np.array([p.cx_coef[0], p.cx_coef[1] / scale]),
-                                  np.array([p.hw_coef[0], p.hw_coef[1] / scale]), p.area_frac, p.score)
-                last_pitch_i = i
-            geo = np.stack([geometry_prior(b, pitch, H) for b in dets.xyxy]) if len(dets.xyxy) else \
-                np.zeros((0, len(ROLES)))
-        else:
-            geo = np.full((len(dets.xyxy), len(ROLES)), 1.0 / len(ROLES))
-            if not cfg.detection.role_classes:  # COCO weights outside FPV: no evidence for a role
-                geo[:] = 0.02
-                geo[:, ROLES.index("other")] = 0.92
+        geo = an.geo_probs(frame, dets, view, i)
         rec = {"tracks": dets.track_id.tolist(), "xyxy": dets.xyxy, "conf": dets.conf, "det_probs": dets.role_probs,
                "geo_probs": geo}
         recs[i] = rec

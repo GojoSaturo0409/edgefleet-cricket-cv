@@ -48,7 +48,7 @@ activate_env() {
     export PATH=$ENV_DIR/bin:$PATH CONDA_PREFIX=$ENV_DIR
   fi
   export PYTHONPATH=$REPO/src${PYTHONPATH:+:$PYTHONPATH}
-  echo "[common] python=$(which python) node=$(hostname -s) gpus=${CUDA_VISIBLE_DEVICES:-none} job=${SLURM_JOB_ID:-}"
+  echo "[common] python=$(command -v python) node=$(hostname -s) gpus=${CUDA_VISIBLE_DEVICES:-none} job=${SLURM_JOB_ID:-}"
 }
 
 cleanup_job_scratch() { rm -rf "$JOB_SCR"; }
