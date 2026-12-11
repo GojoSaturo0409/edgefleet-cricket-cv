@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import os
 import sys
 import time
 import zlib
@@ -34,7 +35,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULTS = dict(seed=0, backbone="MCG-NJU/videomae-base-finetuned-kinetics", n_fpv=6, n_follow=10, size=224,
                 epochs=20, batch=4, accum=4, lr=5e-5, head_lr=1e-3, layer_decay=0.75, weight_decay=0.05,
                 label_smoothing=0.1, warmup_epochs=2, mask_scorebug=True, freeze_backbone=False, workers=6,
-                train_jitter_clips=3, patience=6, grad_ckpt=True)
+                train_jitter_clips=3, patience=6, grad_ckpt=True, cache_only=False)
 
 
 def read_labels(paths: list[str]) -> list[dict]:
@@ -69,7 +70,9 @@ class WindowDataset:
                              self.cfg.n_follow, rng)
         box = self.boxes.get(r["match_id"]) if self.cfg.mask_scorebug else None
         c = load_frames(self.data / "raw" / f"{r['match_id']}.mp4", idx, box, self.cfg.size)
-        np.save(f, c)
+        tmp = f.with_name(f"{f.stem}.{os.getpid()}.tmp.npy")  # atomic: concurrent seed jobs share the cache
+        np.save(tmp, c)
+        os.replace(tmp, f)
         return c
 
     def __getitem__(self, i):
@@ -88,6 +91,17 @@ class WindowDataset:
                                                 align_corners=False)
             x = x * np.random.uniform(0.85, 1.15) + np.random.uniform(-0.15, 0.15)
         return x, OUTCOMES.index(r["label"])
+
+
+_DS: dict = {}
+
+
+def _cache_one(job):
+    s, i, v = job
+    try:
+        _DS[s].clip(_DS[s].rows[i], v)
+    except Exception as e:  # one unreadable window must not kill the pre-pass
+        print(f"cache fail {_DS[s].rows[i]['match_id']}:{_DS[s].rows[i]['delivery_id']} v{v}: {e}", flush=True)
 
 
 def layer_groups(model, cfg):
@@ -170,6 +184,20 @@ def main() -> None:
                 break
     cache = a.cache or a.data / "clip_cache"
     ds = {s: WindowDataset(by[s], a.data, cache, cfg, s == "train", boxes) for s in by}
+    if cfg.cache_only:  # pre-pass: decode every clip variant once, in parallel, then exit
+        from multiprocessing import Pool
+
+        global _DS
+        _DS = ds
+        jobs = [(s, i, v) for s in by for i in range(len(by[s]))
+                for v in (range(cfg.train_jitter_clips + 1) if s == "train" else [0])]
+        t0 = time.time()
+        with Pool(cfg.workers) as pool:
+            for k, _ in enumerate(pool.imap_unordered(_cache_one, jobs, chunksize=4)):
+                if k % 500 == 0:
+                    print(f"cached {k}/{len(jobs)} ({time.time() - t0:.0f}s)", flush=True)
+        print(f"cache done: {len(jobs)} clips in {time.time() - t0:.0f}s", flush=True)
+        return
     counts = Counter(r["label"] for r in by["train"])
     w_cls = {k: 1.0 / counts[k] for k in counts}
     sampler = WeightedRandomSampler([w_cls[r["label"]] for r in by["train"]], num_samples=len(by["train"]),
