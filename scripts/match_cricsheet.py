@@ -54,14 +54,18 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--cricsheet", type=Path, required=True)
     ap.add_argument("--write", action="store_true")
+    ap.add_argument("--redo", action="store_true", help="recompute candidate lists")
     a = ap.parse_args()
     idx = load_index(a.cricsheet)
     rows = list(csv.DictReader(open(ROOT / "data/sources.csv")))
     for r in rows:
-        if r["cricsheet_id"]:
+        r.setdefault("cricsheet_candidates", "")
+    for r in rows:
+        if r["cricsheet_id"] or (r["cricsheet_candidates"] and not a.redo):
             continue
         desc, teams = r["match_desc"], teams_of(r["match_desc"])
-        years = re.findall(r"\b(20\d\d)\b", desc) or [r["upload_date"][:4], str(int(r["upload_date"][:4]) - 1)]
+        years = re.findall(r"\b(20\d\d)\b", desc)
+        explicit = bool(years)  # no year in the title: uploads can come years after the match -> any season
         num = next((v for k, v in ORD.items() if k in desc), None)
         words = {w.lower() for w in re.findall(r"[A-Za-z]{4,}", desc)}
         cands = []
@@ -69,7 +73,7 @@ def main() -> None:
             if not teams or not all(any(t.lower() in x.lower() or x.lower() in t.lower() for x in c["teams"])
                                     for t in teams):
                 continue
-            if c["gender"] != r["gender"] or not any(d[:4] in years for d in c["dates"]):
+            if c["gender"] != r["gender"] or (explicit and not any(d[:4] in years for d in c["dates"])):
                 continue
             if c["match_type"] not in FMT.get(r["format"], {c["match_type"]}):
                 continue
@@ -83,9 +87,11 @@ def main() -> None:
             cands.append((score, c))
         cands.sort(key=lambda x: -x[0])
         top = [c for s, c in cands if s == cands[0][0]] if cands else []
-        status = "OK" if len(top) == 1 else ("NONE" if not top else "AMBIG")
+        status = "OK" if len(top) == 1 and cands[0][0] >= 2 else ("NONE" if not top else "AMBIG")
         if status == "OK":
             r["cricsheet_id"] = top[0]["id"]
+        else:  # resolved later from the OCR score sequence (autolabel_events.py picks the best-aligning one)
+            r["cricsheet_candidates"] = ";".join(c["id"] for _, c in cands[:8 if explicit else 40])
         print(f"{status:5s} {r['match_id']:24s} teams={teams} years={years} ->",
               [(s, c["id"], c["dates"][:1], c["venue"][:30], c["event"].get("match_number")) for s, c in cands[:4]])
     if a.write:
