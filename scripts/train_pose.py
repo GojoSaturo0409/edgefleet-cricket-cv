@@ -30,7 +30,8 @@ from cricketcv.config import seed_everything  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 OUT2G = {"normal": "none", "wide": "wide", "leg_bye": "leg_bye", "boundary_four": "four", "boundary_six": "six"}
 DEFAULTS = dict(seed=0, hidden=128, layers=2, dropout=0.3, epochs=60, pre_epochs=30, lr=2e-3, batch=32,
-                max_len=96, patience=12, aug_noise=0.03)
+                max_len=96, patience=12, aug_noise=0.03,
+                pose_stride=3)  # = extract_pose_sequences --stride = configs/infer.yaml activity.pose_stride
 
 
 def feats(kp: np.ndarray) -> np.ndarray:
@@ -151,6 +152,14 @@ def main() -> None:
     data = {s: [(x, y) for x, y, _, _ in v] for s, v in rows.items()}
     print({s: dict(Counter(GESTURES[y] for _, y in v)) for s, v in data.items()}, flush=True)
     a.out.mkdir(parents=True, exist_ok=True)
+    fps_cache: dict[str, float] = {}
+
+    def seq_fps(match: str) -> float:  # keypoints are sampled every `pose_stride` frames of the broadcast
+        if match not in fps_cache:
+            sp = a.data / "seg" / f"{match}.json"
+            fps = json.loads(sp.read_text())["fps"] if sp.exists() else 25.0
+            fps_cache[match] = fps / cfg.pose_stride
+        return fps_cache[match]
     d_in = 17 * 3 + 4
     model = build_model(cfg, d_in).to(device)
     res = {}
@@ -174,7 +183,7 @@ def main() -> None:
             for (x, y, r, kp), p in zip(rows[s], P):
                 po = gesture_to_outcome_probs(p)
                 seq = [k if np.any(k) else None for k in kp]
-                gp, _ = classify_sequence(seq, fps=12.5)
+                gp, _ = classify_sequence(seq, fps=seq_fps(r["match_id"]))
                 pr = gesture_to_outcome_probs(gp)
                 w.writerow([r["match_id"], r["delivery_id"], r.get("label") or r.get("verified_label") or
                             r.get("weak_label"), *np.round(po, 5), *np.round(pr, 5)])

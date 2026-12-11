@@ -1,16 +1,27 @@
 #!/bin/bash
-# Move the data root (+ packed env) from one node's /scratch to another, if the data node gets congested.
-# Usage (from the login node): hpc/migrate.sh gnode049 gnode061
-# Runs a tiny job on the destination node that pulls from the source node over ssh.
+# Copy the data root (+ packed env) from one node's /scratch to another, e.g. when the data node's GPUs are taken.
+# Usage (login node): bash hpc/migrate.sh gnode049 gnode084        then: DATA_NODE=gnode084 hpc/submit.sh ...
+# Runs a small job on the destination that pulls from the source over ssh (allowed while we hold a job on the
+# source node). Large files go in 6 parallel rsync streams (~58 MB/s each, ssh-bound); re-running is incremental.
+# The source copy is left in place (nothing is deleted).
 set -euo pipefail
 src=$1; dst=$2
-srun -A research -p u22 --qos=medium --nodelist="$dst" -c 4 --mem=12G -t 04:00:00 bash -c "
+srun -A research -p u22 --qos=medium --nodelist="$dst" -n 1 -c 8 --mem=16G -t 04:00:00 -J cv_migrate bash -c "
   set -e
-  mkdir -p /scratch/rahulsingal/envs
-  rsync -a $src:/scratch/rahulsingal/edgefleet/ /scratch/rahulsingal/edgefleet/
-  rsync -a $src:/scratch/rahulsingal/envs/cricketcv.tar.gz /scratch/rahulsingal/envs/
-  mkdir -p /scratch/rahulsingal/envs/cricketcv
-  tar -xzf /scratch/rahulsingal/envs/cricketcv.tar.gz -C /scratch/rahulsingal/envs/cricketcv
-  /scratch/rahulsingal/envs/cricketcv/bin/conda-unpack
+  R=/scratch/rahulsingal
+  mkdir -p \$R/edgefleet \$R/envs
+  # small stuff + directory tree first (everything except raw videos and the clip cache)
+  rsync -a --exclude data/raw --exclude data/clip_cache $src:\$R/edgefleet/ \$R/edgefleet/
+  mkdir -p \$R/edgefleet/data/raw
+  ssh $src 'cd /scratch/rahulsingal/edgefleet/data/raw && ls | grep -v \"\\.part\$\"' \
+    | xargs -P 6 -I{} rsync -a $src:\$R/edgefleet/data/raw/{} \$R/edgefleet/data/raw/{}
+  if [[ ! -x \$R/envs/cricketcv/bin/python ]]; then
+    rsync -a $src:\$R/envs/cricketcv.tar.gz \$R/envs/
+    mkdir -p \$R/envs/cricketcv
+    tar -xzf \$R/envs/cricketcv.tar.gz -C \$R/envs/cricketcv
+    \$R/envs/cricketcv/bin/conda-unpack
+  fi
+  \$R/envs/cricketcv/bin/python -c 'import torch, ultralytics; print(\"env ok\", torch.__version__)'
+  du -sh \$R/edgefleet/data/raw; ls \$R/edgefleet/data/raw | wc -l
 "
-echo "migrated; now use DATA_NODE=$dst hpc/submit.sh ..."
+echo "migrated $src -> $dst; now use DATA_NODE=$dst hpc/submit.sh ..."
