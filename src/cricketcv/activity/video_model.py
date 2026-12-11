@@ -1,0 +1,116 @@
+"""C1: video model over a delivery window (VideoMAE-B fine-tuned), with score-bug masking.
+
+Frame sampling (TSN-style, two segments): `n_fpv` frames spread over the FPV shot (run-up, release, shot) and
+`n_follow` frames over the follow-up shots (ball to the rope, umpire signal). Total = VideoMAE's 16 frames.
+The score-bug region (located automatically per video) is blacked out BEFORE resizing, in training and inference.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import cv2
+import numpy as np
+
+from cricketcv import OUTCOMES
+
+MEAN = np.array([0.485, 0.456, 0.406], np.float32)
+STD = np.array([0.229, 0.224, 0.225], np.float32)
+
+
+def sample_indices(start: int, fpv_end: int, end: int, n_fpv: int = 6, n_follow: int = 10,
+                   rng: np.random.Generator | None = None) -> np.ndarray:
+    """Segment-based sampling; with `rng`, a random offset inside each segment (temporal jitter)."""
+    def seg(a: int, b: int, n: int) -> np.ndarray:
+        b = max(b, a + 1)
+        edges = np.linspace(a, b, n + 1)
+        if rng is None:
+            return ((edges[:-1] + edges[1:]) / 2).astype(int)
+        return np.array([int(rng.uniform(lo, max(lo + 1e-3, hi))) for lo, hi in zip(edges[:-1], edges[1:])])
+    fpv_end = min(max(fpv_end, start + 1), end)
+    if end - fpv_end < n_follow:  # no follow-up footage: spread everything over the window
+        return seg(start, end, n_fpv + n_follow)
+    return np.concatenate([seg(start, fpv_end, n_fpv), seg(fpv_end, end, n_follow)])
+
+
+def load_frames(video: str | Path, idx: np.ndarray, box: tuple[int, int, int, int] | None, size: int = 224
+                ) -> np.ndarray:
+    """-> uint8 (T, size, size, 3) RGB, score bug masked, full frame squashed to a square (keeps the whole field)."""
+    try:
+        import decord
+
+        vr = decord.VideoReader(str(video), num_threads=2)
+        idx = np.clip(idx, 0, len(vr) - 1)
+        frames = vr.get_batch(list(idx)).asnumpy()  # RGB
+    except Exception:
+        cap = cv2.VideoCapture(str(video))
+        frames = []
+        for i in idx:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+            ok, f = cap.read()
+            frames.append(cv2.cvtColor(f, cv2.COLOR_BGR2RGB) if ok else (frames[-1] if frames else None))
+        frames = np.stack(frames)
+    out = np.empty((len(frames), size, size, 3), np.uint8)
+    for k, f in enumerate(frames):
+        if box is not None:
+            x1, y1, x2, y2 = box
+            f = f.copy()
+            f[y1:y2, x1:x2] = 0
+        out[k] = cv2.resize(f, (size, size), interpolation=cv2.INTER_AREA)
+    return out
+
+
+def to_tensor(clip: np.ndarray):
+    """uint8 (T,H,W,3) -> float tensor (T,3,H,W) normalised (VideoMAE expects (B,T,C,H,W))."""
+    import torch
+
+    x = (clip.astype(np.float32) / 255.0 - MEAN) / STD
+    return torch.from_numpy(x).permute(0, 3, 1, 2).contiguous()
+
+
+class VideoOutcomeModel:
+    """Inference wrapper: directory with a HF VideoMAE checkpoint + meta.json (labels, sampling, size)."""
+
+    def __init__(self, ckpt_dir: str | Path, device: str = "cuda:0"):
+        import torch
+        from transformers import VideoMAEForVideoClassification
+
+        self.dir = Path(ckpt_dir)
+        self.meta = json.loads((self.dir / "meta.json").read_text())
+        self.model = VideoMAEForVideoClassification.from_pretrained(self.dir).to(device).eval()
+        if device != "cpu":
+            self.model.half()
+        self.device = device
+        self.temperature = float(self.meta.get("temperature", 1.0))
+        self._box_cache: dict[str, tuple | None] = {}
+        self.torch = torch
+
+    def scorebug(self, video: str) -> tuple | None:
+        if video not in self._box_cache:
+            from cricketcv.segmentation.scorebug import locate_scorebug
+
+            cap = cv2.VideoCapture(video)
+            n = int(cap.get(cv2.CAP_PROP_FRAME_COUNT))
+            fr = []
+            for i in np.linspace(0, n - 1, 120).astype(int):
+                cap.set(cv2.CAP_PROP_POS_FRAMES, int(i))
+                ok, f = cap.read()
+                if ok:
+                    fr.append(f)
+            b = locate_scorebug(fr)
+            self._box_cache[video] = b.as_tuple() if b else None
+        return self._box_cache[video]
+
+    def predict(self, video: str, start: int, end: int, fpv_end: int) -> np.ndarray:
+        m = self.meta
+        idx = sample_indices(start, fpv_end, end, m["n_fpv"], m["n_follow"])
+        box = self.scorebug(video) if m.get("mask_scorebug", True) else None
+        x = to_tensor(load_frames(video, idx, box, m["size"]))[None].to(self.device)
+        if self.device != "cpu":
+            x = x.half()
+        with self.torch.no_grad():
+            logits = self.model(pixel_values=x).logits.float()[0] / self.temperature
+        p = self.torch.softmax(logits, -1).cpu().numpy()
+        # model label order -> OUTCOMES order
+        labels = m["labels"]
+        return np.array([p[labels.index(o)] if o in labels else 0.0 for o in OUTCOMES])

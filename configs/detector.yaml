@@ -1,0 +1,23 @@
+# Role detector fine-tuning (Ultralytics YOLO11, COCO init). Classes = ROLES order.
+data: ${oc.env:DATA}/persons/dataset.yaml
+model: yolo11m.pt
+imgsz: 1280
+epochs: 100
+batch: 6              # 2080 Ti 11 GB @1280 with AMP
+patience: 25
+optimizer: AdamW
+lr0: 0.001
+cos_lr: true
+fliplr: 0.5           # left/right flip is fine (left- and right-handed batters both occur)
+flipud: 0.0           # never flip vertically: geometry matters
+mosaic: 1.0
+close_mosaic: 10
+degrees: 0.0
+scale: 0.5
+hsv_h: 0.015
+hsv_s: 0.5
+hsv_v: 0.4
+seed: 0
+workers: 6
+project: ${oc.env:RUNS}/detector
+name: ${model}_${imgsz}

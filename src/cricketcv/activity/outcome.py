@@ -40,3 +40,16 @@ def combine(pose_p: np.ndarray | None, video_p: np.ndarray | None, fusion=None, 
 
 def to_three_class(outcome: str) -> str:
     return "boundary" if outcome in ("boundary_four", "boundary_six") else outcome
+
+
+class LogFusion:
+    """Late fusion: logistic regression on log-probabilities of [video, pose] (fitted on val; pickled)."""
+
+    def __init__(self, lr):
+        self.lr = lr
+
+    def predict_proba(self, X):
+        X = np.asarray(X)
+        out = np.zeros((len(X), len(OUTCOMES)))
+        out[:, self.lr.classes_] = self.lr.predict_proba(np.log(X + 1e-4))
+        return out

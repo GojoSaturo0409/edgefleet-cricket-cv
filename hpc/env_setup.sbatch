@@ -17,7 +17,7 @@ mkdir -p "$CONDA_PKGS_DIRS" "$(dirname "$ENV_DIR")"
 CONDA=$HOME/miniconda3/bin/conda
 
 rm -rf "$ENV_DIR"
-$CONDA create -y -p "$ENV_DIR" -c conda-forge --override-channels python=3.10 pip ffmpeg "nodejs>=20"
+$CONDA create -y -p "$ENV_DIR" -c conda-forge --override-channels python=3.11 pip ffmpeg "nodejs>=20"
 PY=$ENV_DIR/bin/python
 $PY -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
 $PY -m pip install -r "$REPO/requirements.txt"
