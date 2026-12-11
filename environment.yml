@@ -11,4 +11,5 @@ dependencies:
       - torch==2.5.1
       - torchvision==0.20.1
       - -r requirements.txt
+      - -c constraints.txt
       - -e .

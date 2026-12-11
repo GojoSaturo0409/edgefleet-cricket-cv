@@ -16,11 +16,20 @@ export CONDA_PKGS_DIRS=$SCR/conda_pkgs
 mkdir -p "$CONDA_PKGS_DIRS" "$(dirname "$ENV_DIR")"
 CONDA=$HOME/miniconda3/bin/conda
 
-rm -rf "$ENV_DIR"
-$CONDA create -y -p "$ENV_DIR" -c conda-forge --override-channels python=3.11 pip ffmpeg "nodejs>=20"
+# REBUILD=1 wipes the env; otherwise an existing env is repaired in place (much faster).
+if [[ "${REBUILD:-0}" == 1 || ! -x "$ENV_DIR/bin/python" ]]; then
+  rm -rf "$ENV_DIR"
+  $CONDA create -y -p "$ENV_DIR" -c conda-forge --override-channels python=3.11 pip ffmpeg "nodejs>=20"
+fi
 PY=$ENV_DIR/bin/python
-$PY -m pip install torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
-$PY -m pip install -r "$REPO/requirements.txt"
+PIPC=(-c "$REPO/constraints.txt")
+# Drop anything a previous unconstrained resolve pulled in (CUDA-13 torch stack, CPU onnxruntime).
+$PY -m pip list --format=freeze | grep -E '^(nvidia-|cuda-|onnxruntime=)' | cut -d= -f1 | xargs -r $PY -m pip uninstall -y || true
+$PY -m pip install --force-reinstall torch==2.5.1 torchvision==0.20.1 --index-url https://download.pytorch.org/whl/cu121
+$PY -m pip install -r "$REPO/requirements.txt" "${PIPC[@]}"
+# rtmlib/easyocr may drag in CPU onnxruntime, which shadows the GPU build: keep only the GPU one.
+$PY -m pip uninstall -y onnxruntime || true
+$PY -m pip install --force-reinstall --no-deps "onnxruntime-gpu>=1.19,<1.21"
 $PY -m pip freeze > "$REPO/requirements.lock.txt"
 
 $PY - <<'EOF'

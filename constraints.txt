@@ -1,0 +1,7 @@
+# Hard pins applied to every pip install (pip install -c constraints.txt ...).
+# Ada GPU nodes run driver 12.8: torch must stay on a CUDA 12 build.
+torch==2.5.1
+torchvision==0.20.1
+numpy<2.0
+pandas<3.0
+onnxruntime-gpu>=1.19,<1.21
