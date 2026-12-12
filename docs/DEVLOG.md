@@ -44,4 +44,8 @@ development" section is built from this file.
   fusion 0.627, balanced LR 0.515. With the fixed GRU and human val labels, video alone and video x pose^0.5 tie at 0.700.
 - **OOM.** Test inference died at 18 GB: decord kept ~13 GB after scoring a 3.7 h 50 fps match, into the export pass. The reader
   is now reopened every 10 windows and dropped before export.
+- **Roles.** Rendered frames showed the bowler as umpire and, in some matches, everyone as "other". Cause: no pitch found on
+  ~60% of the detector's images -> all "other" -> the detector learned it. New role labels from a DINOv2 + layout classifier
+  fitted on 252 marked train images (AI-assisted marks): label macro-F1 on marked val people 0.42 -> 0.90. In the pipeline a
+  missing pitch no longer forces "other", and NMS is class-agnostic (~9% of boxes were second boxes on the same person).
 - Data node moved gnode049 -> gnode074 (3 free GPUs). All outcome models are being retrained on the new labels.

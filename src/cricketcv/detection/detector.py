@@ -41,7 +41,8 @@ class PersonTracker:
         self.model = YOLO(resolve_weights(weights))
         self.tracker_cfg = tracker_cfg
         self.kw = dict(imgsz=imgsz, conf=conf, iou=iou, half=half and device != "cpu", device=device,
-                       verbose=False, persist=True, tracker=tracker_cfg)
+                       verbose=False, persist=True, tracker=tracker_cfg,
+                       agnostic_nms=role_classes)  # one box per person, not one per role the detector considered
         self.role_classes = role_classes
         if not role_classes:
             self.kw["classes"] = [0]  # COCO person

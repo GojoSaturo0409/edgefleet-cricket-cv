@@ -100,6 +100,8 @@ class Analyzer:
                                        np.array([p.cx_coef[0], p.cx_coef[1] / scale]),
                                        np.array([p.hw_coef[0], p.hw_coef[1] / scale]), p.area_frac, p.score)
                 self.last_pitch_i = i
+            if self.pitch is None and cfg.detection.role_classes:
+                return np.full((len(dets.xyxy), len(ROLES)), 1.0 / len(ROLES))  # no pitch: trust the detector
             return np.stack([geometry_prior(b, self.pitch, H) for b in dets.xyxy]) if len(dets.xyxy) else \
                 np.zeros((0, len(ROLES)))
         geo = np.full((len(dets.xyxy), len(ROLES)), 1.0 / len(ROLES))

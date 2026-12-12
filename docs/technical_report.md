@@ -248,8 +248,25 @@ scoreboard. An ablation trains the same model without the mask to show what this
 - **Sampling:** two frames per FPV shot (players set, and just after release) and one frame from the middle of
   wide-field and close-up shots, stratified across each match (default 90 FPV + 20 other frames per match).
 - **Detection:** persons are found with COCO YOLO11x at 1280 px.
-- **Roles:** on FPV frames, roles come from the pitch-geometry prior and the Hungarian assignment of §4.4; in
-  other views everyone is first labelled *other*.
+- **Roles, first version (replaced):** on FPV frames, roles came from the pitch-geometry prior and the Hungarian
+  assignment of §4.4. On about 60% of the images no pitch was found, and then everyone became *other*; elsewhere the
+  bowler was often called *umpire*. The first detector learned both mistakes.
+- **Roles, current version (`scripts/relabel_roles.py`):** we marked every person in 252 train images (12 from each of
+  the 21 train matches) and 60 val images. A logistic regression on DINOv2 features of the person crop plus the person's
+  position relative to the others then relabels all 1,890 train and 450 val images, again with at most one striker, one
+  non-striker and one wicketkeeper per image. Test images keep their first labels and are corrected by a person.
+
+**These marks were made by an AI assistant from contact sheets, not by a person**
+(`data/labels/role_boxes_ai.csv`). People whose role could not be told from one frame, mostly batters who had crossed
+for a run, are marked *unsure* and left out of fitting and scoring. They are used for training and for choices on val only.
+
+| role labels, F1 on 249 marked val people | striker | non-striker | umpire | wicketkeeper | other | macro |
+|---|---|---|---|---|---|---|
+| first version (geometry) | 0.43 | 0.41 | 0.22 | 0.29 | 0.74 | 0.42 |
+| current version | 0.93 | 0.95 | 0.84 | 0.84 | 0.94 | 0.90 |
+
+Leave-one-match-out macro-F1 on the train matches is 0.90. The fault was first noticed while looking at rendered test
+videos; every fix was then developed and checked on train and val images only.
 
 People then correct the boxes and roles in a browser tool (`tools/annotation/make_role_pack.py`): change a role,
 delete a wrong box or draw a missing one. The tool records the time per image and the number of edits, for this
