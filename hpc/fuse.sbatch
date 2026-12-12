@@ -23,8 +23,8 @@ cp "$RUNS/video/main/${VS[0]}"/{config.json,meta.json,model.safetensors} "$M/vid
 cp "$WEIGHTS/view_probe.pt" "$M/"
 T=(); OUT=$RUNS/eval_provisional
 if [[ $TAG != final ]] && compgen -G "data/labels/verified/*review_val*.csv" >/dev/null; then
-  python scripts/build_labels.py --data "$DATA" >/dev/null
-  T=(--truth "$DATA/labels/windows.csv" --weak-test)
+  python scripts/build_labels.py --data "$DATA" --no-test-human-only --out "$DATA/labels/windows_all.csv" >/dev/null
+  T=(--truth "$DATA/labels/windows_all.csv" --weak-test)
 fi
 if [[ $TAG == final ]]; then
   python scripts/build_labels.py --data "$DATA"

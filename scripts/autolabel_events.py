@@ -122,33 +122,17 @@ def main() -> None:
     cs_labels = [""] * len(wins)
     cs_ref = [""] * len(wins)
     cs_id = src.get("cricsheet_id") or ""
-    cands = [c for c in (src.get("cricsheet_candidates") or "").split(";") if c] if not cs_id else [cs_id]
-    if cands and a.cricsheet:
-        # Several plausible Cricsheet matches (same teams/season): the true one is the one whose pre-delivery
-        # (runs, wkts, balls) states agree with what we OCR'd off the broadcast.
-        scored = []
-        for cid in cands:
-            path = next(a.cricsheet.rglob(f"{cid}.json"), None)
-            if path is None:
-                continue
-            _, dels = cs.load_match(path)
-            idx = cs.align(states, dels)
-            scored.append((sum(i is not None for i in idx), cid, dels, idx))
-        scored.sort(key=lambda x: -x[0])
-        if scored:
-            print("cricsheet candidates (aligned windows):", [(n, c) for n, c, _, _ in scored], flush=True)
-            n1, cid, dels, idx = scored[0]
-            n2 = scored[1][0] if len(scored) > 1 else 0
-            ok = (n1 >= 1) if cs_id else (n1 >= 8 and n1 >= 1.5 * n2)
-            if ok:
-                for k, i in enumerate(idx):
-                    if i is not None:
-                        d = dels[i]
-                        cs_labels[k] = d.label
-                        cs_ref[k] = f"{cid} inn{d.innings + 1} {d.over}.{d.ball_in_over}"
-                print(f"cricsheet {cid} aligned {n1}/{len(idx)}", flush=True)
-            else:
-                print(f"cricsheet: no confident match (best {n1}, runner-up {n2})", flush=True)
+    path = next(a.cricsheet.rglob(f"{cs_id}.json"), None) if cs_id and a.cricsheet else None
+    if path:
+        _, dels = cs.load_match(path)
+        idx, share = cs.align_text(raws, dels)
+        print(f"cricsheet {cs_id}: exact score match on {share:.2f} of {len(idx)} windows", flush=True)
+        if share >= cs.MIN_ALIGNED:
+            for k, i in enumerate(idx):
+                if i is not None:
+                    d = dels[i]
+                    cs_labels[k] = d.label
+                    cs_ref[k] = f"{cs_id} inn{d.innings + 1} {d.over}.{d.ball_in_over}"
     out = a.data / "weak_labels" / f"{a.match}.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     fps = seg["fps"]

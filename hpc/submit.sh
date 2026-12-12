@@ -3,7 +3,7 @@
 # Pins the job to the data node (node-local /scratch holds all data) and keeps us off gnode001-044.
 # Override the node with DATA_NODE=gnodeXXX hpc/submit.sh ...
 set -euo pipefail
-DATA_NODE=${DATA_NODE:-gnode049}
+DATA_NODE=${DATA_NODE:-gnode074}
 script=$1; shift
 LOGD=${EF_LOGS:-$HOME/edgefleet/logs}
 mkdir -p "$LOGD"

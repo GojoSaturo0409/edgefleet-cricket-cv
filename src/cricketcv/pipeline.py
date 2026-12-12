@@ -202,6 +202,9 @@ def classify_windows(cfg, info, wins, pose) -> list[dict]:
         gesture = PoseGestureModel(cfg.activity.gesture_model, cfg.device)
     fusion = None
     if cfg.activity.fusion_model:
+        if gesture is None:
+            raise ValueError("activity.fusion_model was fitted on the learned umpire-signal model: "
+                             "set activity.gesture=learned and activity.gesture_model")
         import joblib
 
         fusion = joblib.load(cfg.activity.fusion_model)

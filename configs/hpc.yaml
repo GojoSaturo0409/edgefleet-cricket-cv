@@ -14,7 +14,7 @@ gpu:
   max_per_user: 4
 cpus_per_gpu: 9
 mem_per_cpu_mb: 3000           # partition MaxMemPerCPU
-data_node: gnode049             # all jobs pinned here via hpc/submit.sh (--nodelist); change + hpc/migrate.sh if congested
+data_node: gnode074             # all jobs pinned here via hpc/submit.sh (--nodelist); change + hpc/migrate.sh if congested
 storage:
   data_root: /scratch/rahulsingal/edgefleet   # node-local SSD on DATA_NODE: data/, weights/, runs/, cache/
   env_dir: /scratch/rahulsingal/envs/cricketcv

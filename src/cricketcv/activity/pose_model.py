@@ -24,6 +24,7 @@ def feats(kp: np.ndarray) -> np.ndarray:
 
 def build_model(cfg, d_in: int = D_IN):
     import torch.nn as nn
+    from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
     class Net(nn.Module):
         def __init__(self):
@@ -34,7 +35,10 @@ def build_model(cfg, d_in: int = D_IN):
             self.head = nn.Linear(2 * cfg.hidden, len(GESTURES))
 
         def forward(self, x, mask):
-            h, _ = self.gru(self.inp(x))
+            # Packed: otherwise the backward pass also runs over the padding, and a window's scores depend on how long
+            # the other windows in its batch are (inference has no padding at all).
+            h = pack_padded_sequence(self.inp(x), mask.sum(1).cpu(), batch_first=True, enforce_sorted=False)
+            h, _ = pad_packed_sequence(self.gru(h)[0], batch_first=True, total_length=x.shape[1])
             h = h.masked_fill(~mask[..., None], -1e4)
             return self.head(h.max(1).values)
     return Net()

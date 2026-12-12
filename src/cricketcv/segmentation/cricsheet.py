@@ -12,6 +12,7 @@ monotone DP over the window sequence.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -115,3 +116,53 @@ def align(window_states: list[tuple[int, int, int | None] | None], deliveries: l
             for k in range(1, w1 - w0):
                 res[w0 + k] = d0 + k
     return res
+
+
+# Number pairs such as 145-3, 3/145 (some broadcasters print wickets first) and overs such as 12.4
+_PAIR = re.compile(r"(?<![\d.])(\d{1,3})\s*[-/]\s*(\d{1,3})(?![\d.])")
+_OVER = re.compile(r"(?<![\d/.])(\d{1,2})\.([0-5])(?!\d)")
+MIN_ALIGNED = 0.3   # share of windows with an exact score match; correct matches reach 0.55-0.98, wrong ones <= 0.19
+
+
+def align_text(raws: list[str], deliveries: list[CSDelivery]) -> tuple[list[int | None], float]:
+    """Align windows to deliveries from the raw score-bug text. Returns (delivery index per window, share of windows
+    whose text shows the exact runs-wickets before that delivery).
+
+    All numbers in the text are kept as evidence instead of guessing which one is the score, and the best monotone path
+    through the whole match is found by dynamic programming, so one misread cannot throw off everything after it.
+    """
+    ev = []
+    for r in raws:
+        t = re.sub(r"(?<=\d)[Oo]|[Oo](?=\d)", "0", r or "")
+        p = {(int(a), int(b)) for a, b in _PAIR.findall(t)}
+        ev.append((p | {(b, a) for a, b in p}, {int(a) * 6 + int(b) for a, b in _OVER.findall(t)}))
+
+    def score(e, d) -> float:
+        return 2.0 * ((d.pre_runs, d.pre_wkts) in e[0]) + 1.5 * (d.pre_balls % 6 != 0 and d.pre_balls in e[1])
+
+    n, m = len(raws), len(deliveries)
+    S = [[0.0] * (m + 1) for _ in range(n + 1)]
+    B = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(1, n + 1):
+        e = ev[i - 1]
+        miss = -0.5 if e[0] or e[1] else 0.05   # unreadable windows may sit anywhere
+        for j in range(1, m + 1):
+            s = score(e, deliveries[j - 1])
+            S[i][j], B[i][j] = max((S[i - 1][j - 1] + (s if s >= 2 else miss), 1), (S[i - 1][j], 2), (S[i][j - 1], 3))
+    res: list[int | None] = [None] * n
+    i, j = n, m
+    while i and j:
+        if B[i][j] == 1:
+            if score(ev[i - 1], deliveries[j - 1]) >= 2:
+                res[i - 1] = j - 1
+            i, j = i - 1, j - 1
+        elif B[i][j] == 2:
+            i -= 1
+        else:
+            j -= 1
+    anchors = [(w, d) for w, d in enumerate(res) if d is not None]
+    for (w0, d0), (w1, d1) in zip(anchors, anchors[1:]):   # short gaps with as many windows as deliveries
+        if 1 < w1 - w0 == d1 - d0 <= 4:
+            for k in range(1, w1 - w0):
+                res[w0 + k] = d0 + k
+    return res, len(anchors) / max(n, 1)

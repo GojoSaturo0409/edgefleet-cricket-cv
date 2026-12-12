@@ -7,7 +7,7 @@
 # no parallelism. Code + logs live in $HOME (small, visible from all nodes).
 set -euo pipefail
 
-export DATA_NODE=${DATA_NODE:-gnode049}
+export DATA_NODE=${DATA_NODE:-gnode074}
 export REPO=${REPO:-$HOME/edgefleet/repo}
 export LOGS=${EF_LOGS:-$HOME/edgefleet/logs}
 export SCR=/scratch/rahulsingal

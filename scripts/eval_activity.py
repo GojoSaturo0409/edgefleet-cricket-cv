@@ -157,6 +157,9 @@ def main() -> None:
         keys = {s: sorted(set.intersection(*[set(d[s]) for d in (V, P) if d])) for s in ("val", "test")}
         if truth is not None:
             keys["test"] = [kk for kk in keys["test"] if kk in truth]
+        if a.weak_test and a.truth:   # unlabelled windows only carry predictions
+            scored = {(r["match_id"], r["delivery_id"]) for r in T if r["label_source"] != "unlabelled"}
+            keys["test"] = [kk for kk in keys["test"] if kk in scored]
         if kept is not None:
             # drop val windows a reviewer rejected (absent from the table) or moved out of the 5 classes
             keys["val"] = [kk for kk in keys["val"] if kk in kept and (kk not in hv or kk in val_fix)]

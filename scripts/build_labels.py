@@ -4,9 +4,11 @@
 Priority per window (key = match_id + start_frame, stable across re-runs of the same segmentation):
   1. human     data/labels/verified/*.csv (review packs). `not_delivery` windows are dropped.
   2. cricsheet Cricsheet-aligned label from autolabel_events.py.
-  3. ocr       score-bug delta: four/six exact; `wide_or_noball` -> wide (no-balls are rarer, flagged);
-               `normal_or_legbye` -> normal (leg byes are ~1% of balls; flagged); inconsistent/unknown -> dropped.
+  3. ocr       score-bug delta only. NOT used unless --use-ocr: reviewers agreed with just 20 of 62 of these labels
+               (Cricsheet: 258 of 284).
 `label_source` records which rule produced each label.
+With --no-test-human-only, unlabelled TEST windows are kept as "normal" / label_source=unlabelled, only so that the
+trained models write predictions for them; they are never scored.
 `--test-human-only` (default on) keeps only human labels on TEST so reported metrics never rest on weak labels.
 
 python scripts/build_labels.py --data $DATA [--no-test-human-only]
@@ -30,6 +32,7 @@ def main() -> None:
     ap.add_argument("--verified", type=Path, default=ROOT / "data/labels/verified")
     ap.add_argument("--out", type=Path)
     ap.add_argument("--test-human-only", action=argparse.BooleanOptionalAction, default=True)
+    ap.add_argument("--use-ocr", action="store_true")
     a = ap.parse_args()
     out = a.out or a.data / "labels" / "windows.csv"
     human = {}
@@ -51,6 +54,12 @@ def main() -> None:
                     continue
             elif r["cricsheet_label"]:
                 lab, src = r["cricsheet_label"], "cricsheet"
+            elif not a.use_ocr:
+                if r["split"] == "test" and not a.test_human_only:
+                    lab, src = "normal", "unlabelled"
+                else:
+                    stats[(r["split"], "unlabelled")] += 1
+                    continue
             elif r["delta_label"] in ("boundary_four", "boundary_six", "wicket"):
                 lab, src = r["delta_label"], "ocr"
             elif r["delta_label"] == "wide_or_noball":
