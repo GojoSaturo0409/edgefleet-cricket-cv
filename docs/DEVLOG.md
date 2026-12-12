@@ -13,7 +13,7 @@ development" section is built from this file.
 - YouTube: yt-dlp 2024.04 fails ("Precondition check failed"); yt-dlp 2026.12 + node JS runtime works. Default
   stream is AV1 -> force H.264 (avc1) <=720p for reliable decoding with OpenCV/decord.
 - FPV dataset (KumailAbb/FPVShotDetection) releases only (YouTube id, frame number) lists + VOC boxes;
-  frames must be rebuilt from ~65 source videos (scripts/rebuild_fpv_dataset.py).
+  frames would have to be rebuilt from ~65 source videos. Not done; dataset not used.
 - 32 candidate videos from official channels (NZC, ECB, CWI, MLC, SA20, county, BBL, cricket.com.au);
   89 h total; split by match 21/5/6 (train/val/test).
 
@@ -32,3 +32,16 @@ development" section is built from this file.
 - Added evaluation tooling ahead of the data: role ablation (re-runs `refine_shot` offline in det/geo/geo_temp
   modes on identical detections), segmentation P/R (GT release marks + review verdicts), CLEAR-MOT/IDF1
   (own implementation, unit-tested) on sparse hand-corrected track GT, DINOv2 linear-probe view classifier.
+
+## 2026-12-12 (Sat, night) — label and model fixes
+- **Labels.** A check of all 32 videos found 3 wrong Cricsheet ids (incl. test match eng_pak_t20i) and filled 17 empty ones.
+  One aligned window used to be enough to accept a known id, which hid the error (5-12 of ~300 windows aligned). New
+  `align_text` (global DP on all numbers in the score-bug text): train 1,692 -> 2,956 labelled windows, leg byes 20 -> 41.
+  First human labels (399 val windows): Cricsheet labels right 324/345, score-change labels 20/62 -> the latter dropped.
+- **Umpire-signal GRU.** Absent classes (out, no_ball) had loss weight 1 against 1/1808 for normal; with label smoothing the
+  model learned to predict them. Val gesture macro-F1 0.08 -> 0.48 (seeds 0.45 / 0.45 / 0.48). Sequences are now packed.
+- **Fusion.** The class-balanced LR predicted ~120 leg byes on val (11 real). Leave-one-match-out on val: video alone 0.641, best
+  fusion 0.627, balanced LR 0.515. With the fixed GRU and human val labels, video alone and video x pose^0.5 tie at 0.700.
+- **OOM.** Test inference died at 18 GB: decord kept ~13 GB after scoring a 3.7 h 50 fps match, into the export pass. The reader
+  is now reopened every 10 windows and dropped before export.
+- Data node moved gnode049 -> gnode074 (3 free GPUs). All outcome models are being retrained on the new labels.

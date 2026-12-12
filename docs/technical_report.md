@@ -1,0 +1,682 @@
+# Cricket broadcast understanding: delivery outcomes, player roles and tracking
+
+**EdgeFleet.AI Computer Vision Assessment: technical report**
+
+<!-- DRAFT (12 Dec 2026). Every result is "TBD" until eval/ is filled. No number in this draft is an estimate:
+each one comes from data/sources.csv, data/labels/views.csv, configs/ or the code itself.
+Comments like this one are notes for Rahul and should be deleted before the PDF export. -->
+
+## 1. Problem and summary of results
+
+### 1.1 Problem
+
+Given a raw cricket broadcast video, the system must:
+
+1. **Classify the outcome of every delivery** from a sequence of frames: *wide*, *leg bye* or *boundary* (four or
+   six), with a confidence score. We add a *normal* class for every other delivery, and split *boundary* into
+   *four* and *six*.
+2. **Detect every person on the field, assign a role and track them**: *striker*, *non-striker*, *umpire*,
+   *wicketkeeper* and *other* (fielders, bowler, staff). Each person gets a bounding box, a track ID that stays the
+   same across consecutive frames, and a confidence score.
+3. **Show both on the video**, and export per-frame and per-delivery annotation files.
+
+The brief asks for an integrated pipeline, not the output of one pretrained model. Our pipeline combines shot
+segmentation, a learned camera-view classifier, a fine-tuned person/role detector, a tracker, geometric role
+reasoning, an umpire-signal stream and a fine-tuned video model. It is trained and evaluated on our own labels,
+with training, validation and test data split by match.
+
+One command runs it: `python scripts/infer.py --video in.mp4 --out out/` writes `output.mp4` (overlays),
+`frames.jsonl` and `frames.csv` (one record per frame, one row per person), and `events.json` (one entry per
+delivery).
+
+### 1.2 Headline results (test matches only)
+
+All numbers are on the 6 held-out test matches, against human-verified labels only (§3.3). The verified test set
+is every window the weak labeller called an event, plus a fixed 25% sample of the rest, so *normal* deliveries are
+under-represented relative to a real match (§3.3, §8).
+
+| component | metric | value |
+|---|---|---|
+| Delivery outcome, 5 classes (normal / wide / leg bye / four / six) | macro-F1 · accuracy · ECE | TBD · TBD · TBD |
+| Delivery outcome, brief's 3 classes (wide / leg bye / boundary) + normal | macro-F1 | TBD |
+| Delivery segmentation | recall · precision · duplicate rate | TBD · TBD · TBD |
+| Role detector (YOLO11m fine-tuned) | mAP@50 · mAP@50-95 | TBD · TBD |
+| Role refinement (detector → + geometry → + temporal vote) | macro-F1 over roles | TBD → TBD → TBD |
+| Tracking (BoT-SORT + ReID) | IDF1 · MOTA · ID switches | TBD · TBD · TBD |
+| Runtime | frames analysed per second, GPU (RTX 2080 Ti) / CPU | TBD / TBD |
+
+## 2. System architecture
+
+### 2.1 Overview
+
+```
+video ─► [A] pass 1: shot cuts (HSV histograms) + camera-view classifier (DINOv2 linear probe)
+          │        ─► delivery windows = bowler's-end (FPV) shot + follow-up shots, ≤ 12 s
+          │
+          ├─► [B] pass 2, frames inside delivery windows:
+          │        YOLO11 person/role detector ─► BoT-SORT (+ReID, reset at every shot cut)
+          │        ─► pitch-strip geometry prior × detector role probabilities
+          │        ─► per-track temporal vote ─► Hungarian assignment (1 striker, 1 non-striker, 1 keeper, ≤ 2 umpires)
+          │
+          ├─► [C] per delivery window:
+          │        C1 VideoMAE-B on 16 frames (6 from the FPV shot, 10 from the follow-up), score bug masked
+          │        C2 umpire-signal stream: YOLO11-pose keypoints of the umpire ─► rule baseline / BiGRU
+          │        late fusion (rule chosen on val, leave-one-match-out) ─► outcome + confidence
+          │
+          └─► [D] pass 3: overlay renderer + frames.jsonl / frames.csv / events.json exporters
+```
+
+The pipeline reads the video three times (`src/cricketcv/pipeline.py`):
+
+1. **Pass 1** decodes the video at 256×144 to find shots, label views and build delivery windows.
+2. **Pass 2** decodes only the frames inside delivery windows at full resolution, for detection, tracking, pitch
+   geometry and umpire pose. Running the detector on every frame is a config option (`detection.scope=all`).
+3. **Pass 3** decodes the video once more to draw the overlays and write the per-frame exports.
+
+<!-- TODO: replace the ASCII diagram with a figure in docs/figures/. -->
+
+### 2.2 Why we classify a delivery window rather than single frames
+
+The outcome of a delivery is usually **not visible around the moment of release**. A broadcast typically shows
+it like this:
+
+1. The bowler's-end (front-pitch view, "FPV") shot shows the run-up, release and the batter's shot.
+2. The director then cuts to a wide view to follow the ball, sometimes to the rope.
+3. A close-up of the umpire follows, and the umpire **signals the outcome**: both arms out for a wide, a tapped
+   raised knee for a leg bye, an arm waved across the chest for a four, both arms raised for a six.
+
+A classifier that sees a fixed set of frames around the release would miss steps 2 and 3, which are where the
+outcome is decided. So the unit of classification is a **delivery window**: the FPV shot plus the shots that
+follow it, until the next FPV shot or 12 seconds, whichever comes first.
+
+Both outcome streams are built around this unit:
+
+- The **video model** samples frames from the FPV segment and from the follow-up segment separately
+  (6 + 10 frames, TSN-style), so each part is always represented.
+- The **umpire-signal stream** looks only at the follow-up, where the signal happens.
+
+The umpire's signal is the most direct cue for wide, leg bye, four and six (Laws of Cricket, Law 2.13). It also
+makes the system's decision easy to explain: the overlay marks the frame where the signal was found.
+
+### 2.3 Output formats
+
+- **`output.mp4`** (H.264, original audio kept):
+  - a box for every person, coloured by role, labelled `#ID role confidence`;
+  - an event banner with the predicted outcome and its confidence, shown for 3 s from the umpire's signal (or the
+    end of the window);
+  - a timeline strip of all delivery windows, coloured by predicted outcome;
+  - a heads-up display with the delivery number, view and processing speed.
+- **`frames.jsonl`**: one object per frame with `frame, time_s, shot_id, view, delivery_id, persons[]`. Each
+  person has `track_id, role, role_conf, det_conf, bbox_xyxy`.
+- **`frames.csv`**: the same information, one row per detected person.
+- **`events.json`**: for each delivery:
+  - its frame and time span, outcome and confidence;
+  - the probabilities of the fused model and of each stream;
+  - the umpire-signal gesture probabilities and the frame of the signal.
+
+  It also records the shots, the full resolved config and the runtime of each pass.
+
+JSON Schemas for the frame and event records are in `src/cricketcv/io/schemas/` and are checked in the tests.
+
+## 3. Data
+
+### 3.1 Sources and licences
+
+**Our footage.** 32 videos from official channels, 88.9 h in total, listed by URL in `data/sources.csv`:
+
+- **Channels:** New Zealand Cricket, ECB, Lord's, Windies Cricket, MLC Network, Betway SA20, Somerset and
+  Lancashire county cricket, The Big Bash and cricket.com.au.
+- **Kinds of video:** 25 full matches or innings, 1 every-ball package from a Test, and 6 highlights packages of
+  about 10–15 minutes.
+  - Full matches are needed for **wides and leg byes**, which highlights usually cut.
+  - Highlights are rich in fours and sixes.
+- **Formats:** T20 internationals, ODIs, one Test, and franchise or domestic T20 (MLC, SA20, BBL, Vitality Blast).
+- **Variety:**
+  - men's and women's cricket;
+  - several broadcasters (Sky UK, Sky NZ / Spark, CWI, Willow/MLC, SuperSport, Fox/Seven);
+  - day and day-night games, coloured kit and whites;
+  - one club stream with lower production values;
+  - one 2012 broadcast at lower resolution.
+
+The footage is used for research and assessment only, and is **not redistributed**. The repository holds only
+URLs, timestamps, our labels, derived annotations and short processed demo clips. Videos are fetched with
+`scripts/download_videos.py` (yt-dlp, H.264 at ≤ 720p).
+
+**Public datasets and pretrained models**
+
+| asset | used for | licence / terms |
+|---|---|---|
+| Cricsheet ball-by-ball data | weak delivery labels (§3.3) | Open Data Commons Attribution (ODC-BY) |
+| SNOW umpire poses (Ravi et al., 2018) | optional pretraining of the learned umpire-signal model (six / wide / no ball / out / none) | released with the paper on GitHub, with no licence file; used for research only, with citation |
+| COCO-pretrained Ultralytics YOLO11 (detection and pose) | starting weights for the person/role detector; umpire keypoints | AGPL-3.0 |
+| VideoMAE-Base fine-tuned on Kinetics-400 (`MCG-NJU/videomae-base-finetuned-kinetics`) | starting weights of the video model | **CC-BY-NC-4.0 (non-commercial)**: fine for this assessment, but a commercial deployment needs a different backbone (§10) |
+| DINOv2-small (`facebook/dinov2-small`) | frozen features for the view classifier | Apache-2.0 |
+| EasyOCR | reading the on-screen score bug, for weak labels only | Apache-2.0 |
+
+### 3.2 Splits: by match, never by clip
+
+| split | matches | hours | full match / highlights / every-ball | men's / women's |
+|---|---|---|---|---|
+| train | 21 | 59.4 | 16 / 4 / 1 | 17 / 4 |
+| val | 5 | 12.6 | 4 / 1 / 0 | 5 / 0 |
+| test | 6 | 16.9 | 5 / 1 / 0 | 5 / 1 |
+
+The `split` column of `data/sources.csv` is the only source of truth. **Every frame, window, crop, keypoint
+sequence and person image derived from a video inherits its match's split.**
+
+We split by match because neighbouring deliveries of the same match share almost everything: the ground, light,
+kit, broadcaster graphics, camera positions, players and umpires. With a split by clip, a model could recognise
+the match rather than the event, and test scores would overstate how well it works on new footage.
+
+Validation data is used for model selection, fusion and calibration. **Test matches are used for nothing but the
+final evaluation**: no thresholds are tuned on them, and no test clip is used as a training example.
+
+The test set spans:
+
+- five broadcast families: Sky UK, NZC/Spark, CWI, MLC and Fox;
+- a women's match and a highlights package;
+- franchise and international cricket.
+
+The match details in `sources.csv` (teams, gender, format, year and Cricsheet ID) were checked, with AI
+assistance, against each video's YouTube page and the Cricsheet scorecards.
+That check found three wrong Cricsheet IDs and filled 17 missing ones. All labels were regenerated and all outcome models
+retrained afterwards (§9).
+
+### 3.3 Delivery labels: weak labels first, then human verification
+
+Labelling every delivery in 89 hours of cricket by hand was not possible in the time available. Instead, the
+computer makes a first guess (a "weak label") for every delivery window from **two independent sources**
+(`scripts/autolabel_events.py`), and people then check those guesses:
+
+1. **Delivery windows** come from the pipeline's own segmentation (pass 1). Labels therefore attach to exactly the
+   units the model will see at inference.
+2. **Score-bug changes.**
+   - **Finding the score bug.** The score bug (the on-screen scoreboard) is located automatically in each video:
+     it is the band near the top or bottom of the frame whose edges persist across ~200 sampled frames
+     (`segmentation/scorebug.py`).
+   - **Reading the score.** EasyOCR reads it on four frames of each FPV run-up, which shows the state *before*
+     the ball. Runs, wickets and legal balls are parsed from strings such as `145-3` and `12.4`.
+   - **Labelling from the change.** The change between consecutive windows gives a label:
+     - runs scored but no ball counted → wide or no-ball;
+     - +4 runs with one ball counted → four; +6 runs → six;
+     - one wicket → wicket.
+3. **Cricsheet alignment** (`segmentation/cricsheet.py`, `align_text`).
+   - **Matching windows to deliveries.** Every number pair (`145-3`, `3/145`) and over count (`12.4`) in a window's
+     score-bug text is kept as evidence. Dynamic programming finds the best order-preserving path through the whole match,
+     so one misread cannot derail what follows. A window gets a label only if its text shows the exact runs and wickets
+     before that delivery, or if it lies in a short gap (at most 3 windows) between two such matches.
+   - **Guard against a wrong match.** The alignment is used only if at least 30% of a video's windows match exactly. On our
+     videos with readable score bugs, the correct match reaches 55-98%, and deliberately wrong matches at most 19%.
+   - **Labels from Cricsheet.** Cricsheet records the extras type, so it separates **leg byes from runs and wides
+     from no-balls**, which the score bug alone cannot do.
+4. **Human verification** happens in a browser tool (`tools/annotation/make_review_pack.py`):
+   - **Which windows are reviewed.** On val and test, every window the weak labeller called an event (anything
+     but *normal*), plus a fixed hash-based sample of the remaining normal or unlabelled windows: 25% on test,
+     15% on val (`hpc/make_packs.sbatch`).
+   - A reviewer watches each window's clip with the weak label outlined, then accepts it or picks the right label.
+   - The choices are normal, wide, leg bye, four, six, wicket, no-ball or *not a delivery*. *Not a delivery*
+     covers replays, adverts and bad windows.
+   - Reviewers are told to judge from the cricket, not the guess, and to **skip a clip rather than guess**.
+5. **Merging** (`scripts/build_labels.py`): human label > Cricsheet label. Windows with neither are not used.
+   - **Labels from score-bug changes alone are discarded.** Reviewers agreed with only 20 of 62 of them on val (32%), against
+     324 of 345 (94%) for Cricsheet-aligned labels. Most of the 21 misses were windows that were not deliveries.
+   - **On test matches, only human-verified labels are kept**, so reported metrics never rest on weak labels.
+   - The agreement between weak and human labels is logged for each source.
+   - Which test windows went to review was decided from the first, weaker version of the labels.
+   - **Training** uses a second table with the same priority but no test filter (`windows_all.csv`). Test rows
+     there only produce predictions; they never train a model or pick a checkpoint. Train and val rows use human
+     labels where they exist and weak labels elsewhere.
+
+**The score bug is used only to make labels, never as a model input.** At training and inference the video model
+sees every frame with the score-bug region blacked out before resizing, so it cannot read the answer off the
+scoreboard. An ablation trains the same model without the mask to show what this leak would be worth (§5).
+
+| label statistic | value |
+|---|---|
+| delivery windows (train / val / test) | TBD / TBD / TBD |
+| windows per class (train / val / test) | TBD |
+| windows verified by a person (val / test) | TBD / TBD |
+| weak-vs-human agreement: Cricsheet-aligned / OCR only | TBD / TBD |
+| windows dropped as *not a delivery* | TBD |
+
+### 3.4 Person and role labels
+
+`scripts/autolabel_persons.py` makes the first-guess labels:
+
+- **Sampling:** two frames per FPV shot (players set, and just after release) and one frame from the middle of
+  wide-field and close-up shots, stratified across each match (default 90 FPV + 20 other frames per match).
+- **Detection:** persons are found with COCO YOLO11x at 1280 px.
+- **Roles:** on FPV frames, roles come from the pitch-geometry prior and the Hungarian assignment of §4.4; in
+  other views everyone is first labelled *other*.
+
+People then correct the boxes and roles in a browser tool (`tools/annotation/make_role_pack.py`): change a role,
+delete a wrong box or draw a missing one. The tool records the time per image and the number of edits, for this
+report.
+
+| statistic | value |
+|---|---|
+| images (train / val / test) | TBD / TBD / TBD |
+| boxes per role | TBD |
+| test images corrected by a person | TBD |
+| mean edits per image · mean time per image | TBD · TBD |
+
+**Tracking ground truth** comes from 2–3 short test clips (`tools/annotation/make_track_pack.py`).
+
+- To limit bias towards the tracker being evaluated, the clips are pre-labelled with a *different*
+  detector and tracker (YOLO11x + ByteTrack).
+- A person then corrects the IDs on every *n*-th frame. Re-numbering a box applies to that track in all later
+  frames, so one ID switch is fixed with one edit.
+
+**Segmentation ground truth.** A person marks the release of every live delivery in one 10-minute span from the
+middle of each test match (`tools/annotation/make_delivery_marker.py`).
+
+### 3.5 Camera-view labels (AI-assisted, not human)
+
+The view classifier (§4.1) was trained on `data/labels/views.csv`: 7,639 frames from the 26 train and val
+matches, sampled up to 300 per match. **Test matches were not used.**
+
+**These labels were made with AI help, not by a person.** The method was:
+
+1. Cluster the DINOv2 features of the sampled frames.
+2. Name each cluster from contact sheets.
+3. Label frames near the cluster boundaries one at a time.
+
+In total, 7,459 frames were labelled through their cluster and 180 individually.
+
+| view | frames |
+|---|---|
+| closeup | 3,283 |
+| wide_field | 2,325 |
+| fpv (bowler's-end view) | 934 |
+| graphics | 871 |
+| replay | 226 |
+
+The view classifier's validation score therefore measures agreement with AI-made labels, not accuracy against a
+person. It is reported as such. Its effect on the end task is measured on human ground truth, through
+delivery-segmentation recall and precision on test matches (§5.1).
+
+### 3.6 Considered, not used
+
+- **SNWOLF** (Nandyal et al., 2022). It is the only umpire-gesture set with leg-bye and four signals, but we could
+  not find a public download. Leg-bye and four signals are learned from our own windows instead.
+- **TransNetV2** shot detection. It was planned, but histogram cuts plus an FPV-start rule (§4.1) were kept;
+  see §9.
+- **FPV Shot Detection** (Abbas et al.), the **Roboflow umpire-action set** and **`rokmr/cricket-shot`**. The download
+  script can fetch them, but no model is trained on them.
+
+## 4. Models
+
+### 4.1 [A] Delivery segmentation
+
+**Shot cuts** (`segmentation/shots.py`).
+
+- **Measure:** the Bhattacharyya distance between HSV histograms (16×4×4 bins) of consecutive 256×144 frames.
+- **Rule:** a cut needs a distance above 0.45 **and** at least 3× the median of its ±8-frame neighbourhood. The
+  second condition stops slow camera pans from triggering cuts.
+- **Minimum shot length:** 8 frames.
+
+**Camera views** (`segmentation/view_probe.py`).
+
+- **Classes:** `fpv` (the wide bowler's-end view), `wide_field`, `closeup`, `replay` and `graphics`.
+- **Model:** a logistic-regression head on frozen DINOv2-small features (CLS token + mean patch token, 768-d),
+  fitted on train matches (`scripts/fit_view_probe.py`). Frames labelled one at a time near cluster boundaries
+  count 3× in the loss. The regularisation strength was chosen on val by macro-F1 from 5 values.
+- **Per shot:** every 5th frame is classified. A shot whose **first 2 s** are mostly FPV is labelled FPV even if
+  the camera then zooms or pans; otherwise the shot takes its majority view. `replay` is its own class: a tight
+  zoom on the batter from the same end, which would otherwise look like a new delivery.
+- **Missed cuts:** a sustained FPV run of ≥ 1.2 s in the middle of a non-FPV shot starts a new shot. This
+  recovers deliveries hidden by dissolves or missed cuts.
+
+**Delivery windows** (`segmentation/windows.py`).
+
+- Each FPV shot of at least 1.2 s starts a window. It ends at the next FPV shot, or after 12 s.
+- Windows starting within 8 s of the previous one are dropped, to suppress replays of the same ball.
+- The FPV part of a window is capped at 8 s, so that a missed cut cannot turn a rain break into a "delivery".
+
+### 4.2 [B] Person and role detection
+
+**Model** (`configs/detector.yaml`): Ultralytics YOLO11m, fine-tuned from COCO weights on the five role classes.
+
+| setting | value |
+|---|---|
+| image size | 1280 px (players are small in the FPV view) |
+| epochs | 60 (early-stopping patience 25) |
+| batch | 6 (fits an 11 GB RTX 2080 Ti with mixed precision) |
+| optimiser | AdamW, initial learning rate 1e-3, cosine schedule |
+| augmentation | mosaic (off for the last 10 epochs), scale 0.5, HSV jitter, left-right flips (both left- and right-handed batters occur) |
+| vertical flips | **none**, because the field geometry matters |
+
+**Sweep.** The checkpoint used was chosen by validation mAP@50-95. Validation boxes are model-assisted labels that nobody
+corrected, so these numbers rank the models; they do not measure accuracy.
+
+| model | image size | val mAP@50 | val mAP@50-95 |
+|---|---|---|---|
+| YOLO11m | 1280 | 0.449 | 0.405 |
+| YOLO11l | 1280 | 0.447 | 0.404 |
+| **YOLO11m** | **960** | **0.466** | **0.418** |
+
+### 4.3 [B2] Tracking
+
+**Tracker:** BoT-SORT through Ultralytics (`configs/tracker_botsort.yaml`).
+
+- **ReID:** on, reusing the detector's features, so no extra network is needed.
+- **Camera-motion compensation:** sparse optical flow, because broadcast cameras pan and zoom.
+- **Track buffer:** 45 frames, about 1.5 s at 25–30 fps.
+- **Thresholds:** high 0.25, low 0.1, new track 0.35, match 0.8.
+
+**Tracks are reset at every shot cut.** A person seen from the bowler's end and then in a wide shot cannot be
+re-identified reliably across a cut. A wrong match across a cut is worse than a new ID, so track IDs are only
+meaningful within a shot. The tracking metric is computed under the same rule.
+
+### 4.4 [B3] Role refinement
+
+The pretrained detector alone cannot tell a striker from a fielder. The role is a matter of **where a person stands
+relative to the pitch**, so we add explicit geometric reasoning (`roles/pitch.py`, `roles/geometry.py`,
+`roles/assign.py`).
+
+**1. Finding the pitch.** In each FPV frame (re-estimated every 10 frames) we find the pitch strip:
+
+- The strip is the light-brown, low-saturation region inside the green outfield.
+- The colour thresholds are set relative to each frame's dominant grass colour, because sunlit or dry grass drifts
+  towards yellow.
+- We keep the largest blob through the centre column and fit its centre line and half-width as a function of the
+  image row.
+- Nothing is hard-coded per video.
+
+**2. Geometry prior.** Each detection's foot point (bottom-centre of the box) is mapped to pitch coordinates:
+*u* = lateral offset in pitch half-widths, and *v* runs from 0 at the far (striker's) end to 1 at the near
+(bowler's) end. A smooth prior over roles then follows these rules:
+
+| role | where they stand |
+|---|---|
+| striker | at the far crease |
+| wicketkeeper | just behind the far stumps |
+| umpire | behind the near stumps, or square of the far end well off the pitch (square-leg umpire) |
+| non-striker | beside the near stumps |
+| other | everyone else, plus any very small box far down the ground |
+
+**3. Fusion.** Per detection, the detector's role probabilities are multiplied by the geometry prior. With the
+temporal vote on, each track's mean probability over its life in the shot is blended in (weight 0.7).
+
+**4. Assignment.** A per-frame Hungarian assignment (Kuhn, 1955) on −log probabilities enforces the scene
+constraints: at most one striker, one non-striker and one wicketkeeper, at most two umpires, and any number of
+*other*.
+
+Three modes share identical detections for the ablation: detector only, + geometry, and + temporal vote (§5.3).
+
+### 4.5 [C1] Video model
+
+**Model:** VideoMAE-Base (Tong et al., 2022), starting from the Kinetics-400 fine-tuned checkpoint
+(`scripts/train_video.py`).
+
+**Input.**
+
+- 16 frames at 224×224: 6 spread over the FPV shot and 10 over the follow-up shots, in TSN-style segments with
+  random offsets during training.
+- If there is no follow-up footage, all 16 frames are spread over the window.
+- The score bug is blacked out before resizing.
+
+**Training settings.**
+
+| setting | value |
+|---|---|
+| optimiser | AdamW, learning rate 5e-5 for the encoder, with layer-wise decay 0.75 |
+| classification head | learning rate 1e-3 |
+| weight decay | 0.05 |
+| schedule | 2 warm-up epochs, 20 epochs in total |
+| batch | 4 with 4-step gradient accumulation |
+| loss | cross-entropy with label smoothing 0.1 |
+| class imbalance | class-balanced sampling |
+| model selection | best validation macro-F1 |
+| calibration | temperature scaling on val (Guo et al., 2017) |
+| seeds | 3 (mean ± std reported) |
+
+Fallback: a frozen backbone with a trained head (`freeze_backbone=true`).
+
+### 4.6 [C2] Umpire-signal stream
+
+**Umpire keypoints.** On follow-up frames (every 3rd frame), YOLO11m-pose finds people.
+
+- The umpire candidate is the **largest person filling at least 30% of the frame height**, which on post-delivery
+  close-ups is almost always the umpire.
+- The 17 COCO keypoints are centred on the mid-hip and scaled by torso length.
+
+**Rule baseline** (`activity/pose_rules.py`). It encodes the Law 2.13 signals as soft, per-frame scores:
+
+| signal | rule |
+|---|---|
+| six | both wrists well above the head |
+| wide | both wrists at shoulder height, far apart |
+| out | one arm up |
+| no-ball | one arm out sideways |
+| leg bye | one knee raised, with a wrist near it |
+| four | **temporal**: a wrist at chest height sweeping across the body at least twice within about 2 s |
+
+The scores are smoothed over 0.5 s and the strongest sustained gesture is kept. In single frames a waved arm
+looks like a static horizontal arm, so a detected wave suppresses the no-ball score.
+
+**Learned model** (`scripts/train_pose.py`).
+
+- **Architecture:** a 2-layer bidirectional GRU (hidden size 128, dropout 0.3) over keypoints plus simple wrist
+  and shoulder features, with **max-pooling over time**. This makes it multiple-instance: the window label only
+  says that a signal happens *somewhere* in the follow-up.
+- **Training:** optional pretraining on SNOW images as length-1 sequences (30 epochs), then fine-tuning on our
+  windows (60 epochs, AdamW, learning rate 2e-3, loss weighted by the inverse square
+  root of class frequency, with zero weight for gestures that have no training windows). Sequences are packed, so a score
+  does not depend on batch padding. Three seeds. The SNOW stage keeps its best epoch on SNOW's own test images, so its score
+  there is optimistic and is not reported as a result.
+
+**From gestures to outcomes.** Gestures map to outcomes: none, out and no-ball → normal; wide → wide; leg bye →
+leg bye; four → four; six → six. Wickets and no-balls are not output classes in the current pipeline; see §8.
+
+### 4.7 [C3] Fusion and decision
+
+- **Fusion:** five candidate rules are compared on val by leave-one-match-out macro-F1 (`scripts/eval_activity.py`): the video
+  model alone, *p* ∝ video × pose^w for w = 0.1, 0.25 and 0.5, and a logistic regression on the log-probabilities of both
+  streams. The best one is used, and ties go to the simplest. The umpire stream is therefore only used if it helps on
+  matches the rule was not fitted on. All five scores are in `fusion_selection.json`.
+- **Decision:** if the top class is not *normal* but its probability is below 0.35, the delivery is called
+  *normal*. Without a clear signal, the common class is the safer call.
+- **The brief's 3-class view:** *boundary* = four ∪ six.
+
+## 5. Experiments
+
+All results are on test matches against human-verified labels, as mean ± std over 3 seeds where models are
+trained.
+
+### 5.1 Delivery segmentation
+
+| metric | value |
+|---|---|
+| recall: share of marked releases that fall inside a predicted window's FPV part (±1 s) | TBD |
+| precision within marked spans | TBD |
+| duplicate rate | TBD |
+| precision from review verdicts (1 − share of windows marked *not a delivery*) | TBD |
+
+The spec's "IoU ≥ 0.5 with the ground-truth window" criterion needs ground-truth window *ends*. These are
+ill-defined, because how long the follow-up runs is a broadcast choice. We use the stricter *release inside the
+FPV shot* criterion instead, which also checks that the right shot starts the window.
+
+### 5.2 Delivery outcome
+
+**Per-class results (5-class).**
+
+| class | precision | recall | F1 | support |
+|---|---|---|---|---|
+| normal | TBD | TBD | TBD | TBD |
+| wide | TBD | TBD | TBD | TBD |
+| leg bye | TBD | TBD | TBD | TBD |
+| four | TBD | TBD | TBD | TBD |
+| six | TBD | TBD | TBD | TBD |
+| **macro** | TBD | TBD | **TBD** | |
+
+Confusion matrices (5-class and 3-class): `eval/confusion_5class.png`, `eval/confusion_3class.png`.
+Calibration (ECE): TBD.
+
+**Ablation** (`eval/activity_ablation.csv`):
+
+| variant | 5-class macro-F1 | 3-class macro-F1 |
+|---|---|---|
+| C1 video model alone | TBD | TBD |
+| C2 umpire signal, rules | TBD | TBD |
+| C2 umpire signal, learned | TBD | TBD |
+| C1 + C2 fused (final) | TBD | TBD |
+| C1 **without** score-bug masking (leakage check) | TBD | TBD |
+
+### 5.3 Detection and roles
+
+**Detector:** per-role AP@50 and AP@50-95 → TBD (`eval/detection_metrics.json`).
+
+**Role ablation** (`eval/role_ablation.csv`). Predicted and ground-truth boxes are matched with the Hungarian
+algorithm at IoU ≥ 0.5; a match counts as correct only if the roles agree.
+
+| mode | striker | non-striker | umpire | wicketkeeper | other | macro-F1 (4 roles) | macro-F1 (5) |
+|---|---|---|---|---|---|---|---|
+| detector only | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| + geometry | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| + temporal vote | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+
+### 5.4 Tracking
+
+MOTA, ID switches and IDF1 (Bernardin & Stiefelhagen, 2008; Ristani et al., 2016), at IoU ≥ 0.5 on the
+hand-corrected test clips (`eval/tracking_metrics.json`): TBD. HOTA was not computed.
+
+### 5.5 Runtime
+
+TBD: per-pass time and frames per second on an RTX 2080 Ti, plus a CPU-only note.
+
+## 6. Qualitative results and failure analysis
+
+The demo videos are all from **test matches**: `samples/videos/demo_wide.mp4`, `demo_legbye.mp4`,
+`demo_four.mp4`, `demo_six.mp4` and `demo_full_over.mp4`. Each pick is described in `samples/videos/demos.json`.
+
+<!-- TODO: fill from eval/failure_cases/ once inference on test has run. Write each case only after seeing it. -->
+
+Failure cases to check, and to describe where they occur:
+
+- night games and floodlight glare;
+- non-standard camera angles and the 2012 broadcast;
+- umpires in coloured kit;
+- the keeper standing up to spin;
+- overlapping players at the crease;
+- replays not caught by the 8 s rule;
+- leg byes that run for four;
+- signals that are cut away from or happen off-screen.
+
+## 7. Assumptions
+
+- The broadcast uses the **standard bowler's-end camera** for every live delivery. Deliveries shown only from
+  other angles are not found.
+- The umpire's signal, when given, is **shown in the follow-up shots** within 12 s of the delivery starting.
+- In the FPV view, the **pitch strip is visible** as a lighter strip inside green grass.
+- The score bug sits in the top or bottom 30% of the frame and stays in place within a video. This affects
+  labelling and masking only.
+- Video runs at 25–30 fps. The tracker buffer and the time-based rules assume this.
+- The same umpire signals apply across formats (Law 2.13); no format-specific signals are modelled.
+
+## 8. Limitations
+
+- **Small, unbalanced data.** Leg byes are rare in real cricket, and the test set is 6 matches, so per-class
+  scores for rare classes come with wide uncertainty. Supports are reported with every number.
+- **Labels from broadcast cues.**
+  - Training labels were not checked by a person. They come from Cricsheet through the score-bug text, and can be wrong when
+    the alignment slips or the window is a replay.
+  - Videos whose score bug could not be read give no training labels: most BBL highlights, the MLC matches and two others.
+  - Test metrics use human labels only, but training noise remains. Validation labels are also partly weak, so
+    model selection and fusion are tuned partly on weak labels.
+- **The verified test set over-represents events.** It holds every weak-labelled event window but only a 25%
+  sample of the others. Per-class precision and recall are valid on it, but overall accuracy and the precision of
+  rare classes would be lower on a full match, where normal deliveries dominate. An event the weak labeller
+  missed is only reviewed if it falls in the 25% sample.
+- **AI-made camera-view labels.** The view classifier was trained on labels made with AI help (§3.5).
+- **Wickets and no-balls** are labelled but not output classes: they map to *normal*. A no-ball that is also hit
+  for four is labelled by its extras type.
+- **Role geometry depends on the pitch finder.** Pitches that are green or worn, low light, or unusual camera
+  framing can defeat it. Outside the FPV view, roles depend on the fine-tuned detector alone.
+- **Track IDs reset at every shot cut**, so the same player gets a new ID after each cut.
+- **The umpire candidate is the largest person.** On a close-up of a batter or fielder, the signal stream reads
+  the wrong person.
+- **Women's cricket** is 4 of 21 train matches, none of the val matches and 1 test match.
+
+## 9. Improvements made during development
+
+| change | why | before → after |
+|---|---|---|
+| Colour-rule view classifier → DINOv2 linear probe | the rules missed most FPV shots | TBD → TBD |
+| Shot labelled FPV from its first 2 s, not the majority of the shot | the camera often zooms on the batter after release | TBD → TBD |
+| New shot inserted at a sustained FPV run inside another shot | dissolves and missed cuts hid deliveries | TBD → TBD |
+| FPV part of a window capped at 8 s | a missed cut made a 91 s "FPV shot" during a rain break | — |
+| Adaptive cut threshold (×3 neighbourhood median) | slow pans caused false cuts | TBD → TBD |
+| Wave detection suppresses the no-ball score | a waved arm (four) looks like a static arm (no-ball) in single frames | TBD → TBD |
+| Pitch and grass thresholds relative to each frame's grass colour | fixed thresholds failed on sunlit or dry outfields | TBD → TBD |
+| Cricsheet IDs corrected; global text alignment instead of greedy state matching | 3 videos were aligned to the wrong match, and one misread could derail the rest of a match | Cricsheet-labelled train windows 1,692 → 2,956; leg byes 20 → 41; agreement with reviewers 91% (258/284) → 94% (324/345) |
+| Labels from score-bug changes alone dropped | reviewers agreed with 20 of 62 | — |
+| Umpire-signal loss: zero weight for classes with no training windows | the absent *out* and *no-ball* classes had the largest weights and, through label smoothing, dominated the loss | val gesture macro-F1 0.08 → 0.48 (best seed; same training labels, though the val labels also gained human checks in between) |
+| Fusion rule chosen by leave-one-match-out, not a class-balanced logistic regression | balancing turned 11 val leg byes into about 120 predictions | val macro-F1 0.52 → 0.64 (video alone, before the signal model was fixed) |
+| Test labels restricted to human-verified ones | so metrics never rest on weak labels | — |
+
+**Engineering** (from `docs/DEVLOG.md`):
+
+- A `constraints.txt` keeps PyTorch on a CUDA 12 build matching the cluster driver.
+- `PYTHONNOUSERSITE=1` avoids stale user packages.
+- Videos are downloaded in H.264 rather than AV1, for reliable decoding.
+- Jobs stay under the cluster's 20-job limit by using internal parallelism instead of large job arrays.
+
+## 10. Future work
+
+- **Ball tracking**, so wides and leg byes can be detected without relying on the umpire's signal.
+- **Batter-pad contact detection** and run detection, to separate leg byes from byes and runs.
+- **Wickets and no-balls** as output classes (already labelled).
+- **Re-identification across shot cuts**, using kit colour and shirt numbers.
+- **Multi-camera fusion** where several broadcast angles are available.
+- **Edge deployment** for EdgeFleet-style hardware:
+  - TensorRT or ONNX export with INT8 quantisation of the detector and pose model;
+  - running the detector only inside delivery windows, which the pipeline already supports;
+  - a lighter video backbone (X3D-S or a distilled VideoMAE);
+  - a commercially licensed video backbone, since the VideoMAE checkpoint used here is CC-BY-NC-4.0.
+- **More human verification**, especially of leg byes and of the view labels.
+
+## 11. Acknowledgements and references
+
+**Data**
+
+- Cricsheet ball-by-ball data, cricsheet.org, Open Data Commons Attribution License (ODC-BY).
+- Ravi, A., Venugopal, H., Paul, S. and Tizhoosh, H. R. (2018). *A Dataset and Preliminary Results for Umpire Pose
+  Detection Using SVM Classification of Deep Features.* IEEE Symposium Series on Computational Intelligence
+  (SSCI). doi:10.1109/SSCI.2018.8628877. Dataset: github.com/aaravindravi/A-Dataset-and-Preliminary-Results-for-Umpire-Pose-Detection-Using-SVM-Classification-of-Deep-Feature
+- Broadcast footage: the official channels listed in `data/sources.csv`. Used for research and assessment only;
+  not redistributed.
+- Kay, W. et al. (2017). *The Kinetics Human Action Video Dataset.* arXiv:1705.06950 (pretraining data of the
+  VideoMAE checkpoint).
+- Lin, T.-Y. et al. (2014). *Microsoft COCO: Common Objects in Context.* ECCV (pretraining data of YOLO11).
+- Marylebone Cricket Club. *The Laws of Cricket*, Law 2.13 (umpire signals).
+
+**Models and methods**
+
+- Tong, Z., Song, Y., Wang, J. and Wang, L. (2022). *VideoMAE: Masked Autoencoders are Data-Efficient Learners
+  for Self-Supervised Video Pre-Training.* NeurIPS. Checkpoint `MCG-NJU/videomae-base-finetuned-kinetics`.
+- Oquab, M. et al. (2024). *DINOv2: Learning Robust Visual Features without Supervision.* TMLR. Checkpoint
+  `facebook/dinov2-small`.
+- Jocher, G. and Qiu, J. (2024). *Ultralytics YOLO11* (detection and pose). AGPL-3.0.
+- Aharon, N., Orfaig, R. and Bobrovsky, B.-Z. (2022). *BoT-SORT: Robust Associations Multi-Pedestrian Tracking.*
+  arXiv:2206.14651.
+- Zhang, Y. et al. (2022). *ByteTrack: Multi-Object Tracking by Associating Every Detection Box.* ECCV (used only
+  to pre-label the tracking ground truth).
+- Wang, L. et al. (2016). *Temporal Segment Networks.* ECCV (segment-based frame sampling).
+- Guo, C., Pleiss, G., Sun, Y. and Weinberger, K. Q. (2017). *On Calibration of Modern Neural Networks.* ICML
+  (temperature scaling).
+- Kuhn, H. W. (1955). *The Hungarian Method for the Assignment Problem.* Naval Research Logistics Quarterly.
+- Bernardin, K. and Stiefelhagen, R. (2008). *Evaluating Multiple Object Tracking Performance: The CLEAR MOT
+  Metrics.* EURASIP Journal on Image and Video Processing.
+- Ristani, E. et al. (2016). *Performance Measures and a Data Set for Multi-Target, Multi-Camera Tracking.*
+  ECCV Workshops (IDF1).
+- EasyOCR, JaidedAI. Apache-2.0.
+
+**Libraries**
+
+- PyTorch and torchvision;
+- Hugging Face Transformers, Accelerate and Hub;
+- Ultralytics; timm; scikit-learn; SciPy; NumPy; pandas;
+- OpenCV; decord; FFmpeg; yt-dlp; OmegaConf;
+- Matplotlib and seaborn; TensorBoard; pytest; jsonschema.
+

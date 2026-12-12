@@ -47,7 +47,7 @@ video ─► [A] shot cuts + view classifier ─► delivery windows (FPV shot +
           │
           └─► [C] per window: C1 VideoMAE-B (FPV + follow-up frames, score bug masked)
                               C2 umpire-signal stream (pose keypoints ─► BiGRU / rule baseline)
-                              late fusion (logistic regression on val, temperature-calibrated)
+                              late fusion (rule chosen on val by leave-one-match-out)
                                    ─► [D] renderer + JSONL/CSV/events exporters
 ```
 
@@ -75,7 +75,7 @@ The full card is in [`data/README.md`](data/README.md).
 configs/        infer.yaml (pipeline), detector.yaml, tracker_botsort.yaml, hpc.yaml
 src/cricketcv/  segmentation/ detection/ tracking/ roles/ activity/ viz/ io/ pipeline.py
 scripts/        infer.py · download_* · autolabel_* · build_labels.py · match_cricsheet.py · train_* · eval_* · make_demos.py
-hpc/            SLURM jobs (Ada, IIIT-H) + overnight.sh dependency chain
+hpc/            SLURM jobs (Ada, IIIT-H) + autopilot.sh: self-restarting job chain
 tools/annotation/  browser review/correction tools
 eval/           metrics JSON/CSV, confusion matrices, failure cases
 docs/           technical_report.md, DEVLOG.md, figures/
@@ -87,7 +87,7 @@ tests/          pytest for glue code, schemas, metrics
 All training runs as SLURM jobs on node-local scratch (`hpc/`). To run the whole data and training chain:
 
 ```bash
-bash hpc/overnight.sh            # autolabel -> packs, persons -> detector, view probe, pose seqs -> pose GRU, VideoMAE x3 seeds
+bash hpc/tick_start.sh           # autolabel -> packs, persons -> detector, view probe, pose seqs -> pose GRU, VideoMAE x3 seeds
 ```
 
 Individual steps also run locally, each with a YAML config plus `key=value` overrides and fixed seeds:
@@ -109,10 +109,8 @@ python scripts/eval_segmentation.py --data $DATA
 * Footage: official channel uploads, listed in `data/sources.csv`, used for research and assessment only.
 * [Cricsheet](https://cricsheet.org) ball-by-ball data (ODC-BY).
 * SNOW umpire pose dataset (Ravi et al., 2018).
-* FPV Shot Detection annotations (KumailAbb/FPVShotDetection).
-* `rokmr/cricket-shot` (Apache-2.0).
 * Ultralytics YOLO11 (AGPL-3.0).
-* VideoMAE (MCG-NJU).
+* VideoMAE (MCG-NJU), checkpoint licensed CC-BY-NC-4.0 (non-commercial).
 * DINOv2 (Meta).
 * EasyOCR.
 * BoT-SORT.

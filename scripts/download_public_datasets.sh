@@ -25,7 +25,7 @@ if [[ ! -d fpv_annotations ]]; then
 fi
 echo "[ok] FPV annotations -> $OUT/fpv_annotations"
 
-# 3) Cricsheet ball-by-ball (CC-BY via cricsheet.org): weak labels for our own footage.
+# 3) Cricsheet ball-by-ball (ODC-BY via cricsheet.org): weak labels for our own footage.
 if [[ ! -d cricsheet ]]; then
   mkdir -p cricsheet
   for z in t20s odis tests bbl ntb sat mlc it20s; do
