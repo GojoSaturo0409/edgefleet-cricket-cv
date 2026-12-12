@@ -19,7 +19,7 @@ srun -A research -p u22 --qos=medium --nodelist="$dst" -n 1 -c 8 --mem=16G -t 04
     rsync -a $src:\$R/envs/cricketcv.tar.gz \$R/envs/
     mkdir -p \$R/envs/cricketcv
     tar -xzf \$R/envs/cricketcv.tar.gz -C \$R/envs/cricketcv
-    \$R/envs/cricketcv/bin/conda-unpack
+    PATH=\$R/envs/cricketcv/bin:\$PATH \$R/envs/cricketcv/bin/conda-unpack   # its shebang is \"env python\"
   fi
   \$R/envs/cricketcv/bin/python -c 'import torch, ultralytics; print(\"env ok\", torch.__version__)'
   du -sh \$R/edgefleet/data/raw; ls \$R/edgefleet/data/raw | wc -l

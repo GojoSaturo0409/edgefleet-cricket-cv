@@ -1,0 +1,52 @@
+{
+  "C": 0.003,
+  "val_macro_f1": 0.9167352056732774,
+  "labels": "AI-assisted cluster labels, not human",
+  "n_train": 6156,
+  "n_val": 1483,
+  "report": {
+    "fpv": {
+      "precision": 0.9212121212121213,
+      "recall": 0.926829268292683,
+      "f1-score": 0.9240121580547113,
+      "support": 164.0
+    },
+    "wide_field": {
+      "precision": 0.9574944071588367,
+      "recall": 0.9406593406593406,
+      "f1-score": 0.9490022172949002,
+      "support": 455.0
+    },
+    "closeup": {
+      "precision": 0.9655688622754491,
+      "recall": 0.9817351598173516,
+      "f1-score": 0.9735849056603774,
+      "support": 657.0
+    },
+    "replay": {
+      "precision": 0.75,
+      "recall": 0.8461538461538461,
+      "f1-score": 0.7951807228915663,
+      "support": 39.0
+    },
+    "graphics": {
+      "precision": 0.9685534591194969,
+      "recall": 0.9166666666666666,
+      "f1-score": 0.9418960244648318,
+      "support": 168.0
+    },
+    "accuracy": 0.952124072825354,
+    "macro avg": {
+      "precision": 0.9125657699531807,
+      "recall": 0.9224088563179776,
+      "f1-score": 0.9167352056732774,
+      "support": 1483.0
+    },
+    "weighted avg": {
+      "precision": 0.9528553383567797,
+      "recall": 0.952124072825354,
+      "f1-score": 0.9522790735751063,
+      "support": 1483.0
+    }
+  }
+}

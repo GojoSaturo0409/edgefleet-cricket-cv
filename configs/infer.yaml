@@ -8,10 +8,10 @@ segmentation:
   shot_detector: hist       # hist | transnetv2 (M2)
   hist_threshold: 0.45      # Bhattacharyya distance between consecutive HSV histograms
   min_shot_frames: 8
-  view_classifier: heuristic   # heuristic | probe (DINOv2 linear probe, M2)
-  view_probe_weights: weights/view_probe.pt
-  view_stride: 3            # classify every Nth frame, majority-vote per shot
-  min_fpv_seconds: 1.5      # FPV shots shorter than this are not delivery starts
+  view_classifier: probe       # probe (DINOv2 linear probe) | heuristic (colour rules; misses most FPV shots)
+  view_probe_weights: ${oc.env:WEIGHTS,weights}/view_probe.pt
+  view_stride: 5            # classify every Nth frame, majority-vote per shot
+  min_fpv_seconds: 1.2      # FPV shots shorter than this are not delivery starts
   window_max_seconds: 12.0  # delivery window = FPV shot + follow-up, capped
   fpv_min_seconds_between: 8.0  # suppress duplicate deliveries (e.g. replays of the same ball)
 

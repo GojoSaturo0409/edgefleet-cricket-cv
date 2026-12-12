@@ -5,7 +5,8 @@
 set -euo pipefail
 DATA_NODE=${DATA_NODE:-gnode049}
 script=$1; shift
-mkdir -p "$HOME/edgefleet/logs"
+LOGD=${EF_LOGS:-$HOME/edgefleet/logs}
+mkdir -p "$LOGD"
 exec sbatch --nodelist="$DATA_NODE" --exclude='gnode[001-012,016-017,020-023,025-038,040-044]' \
   --export=ALL,DATA_NODE="$DATA_NODE" \
-  --output="$HOME/edgefleet/logs/%x_%j_%a.out" "$@" "$script"
+  --output="$LOGD/%x_%j_%a.out" "$@" "$script"

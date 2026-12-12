@@ -12,4 +12,4 @@ set -euo pipefail
 source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env
 cd "$REPO"
-python scripts/check_labels.py --data "$DATA"
+python scripts/check_labels.py --data "$DATA" ${GATE_ARGS:-}

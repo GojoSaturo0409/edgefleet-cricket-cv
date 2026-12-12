@@ -90,8 +90,9 @@ def main() -> None:
         for p in a.snow.rglob("*"):
             if p.suffix.lower() not in (".jpg", ".jpeg", ".png"):
                 continue
-            cls = next((SNOW_MAP[k] for k in SNOW_MAP if k in p.parent.name.lower().replace("_", " ")
-                        or k in p.parent.name.lower()), None)
+            # Class is in the file name (umpire_poses_train/model2_train/sixes_57.jpg); folders only give the split.
+            name = p.stem.lower().replace("_", " ")
+            cls = next((v for k, v in SNOW_MAP.items() if name.startswith(k.replace("_", " "))), None)
             if cls is None:
                 continue
             img = cv2.imread(str(p))
@@ -105,6 +106,8 @@ def main() -> None:
             np.savez_compressed(so / f"{split}_{cls}_{n:05d}.npz", kp=k[None].astype(np.float32), label=cls)
             n += 1
         print("snow images ->", n, flush=True)
+        if n == 0:
+            sys.exit(f"no usable SNOW images under {a.snow}")
 
 
 if __name__ == "__main__":

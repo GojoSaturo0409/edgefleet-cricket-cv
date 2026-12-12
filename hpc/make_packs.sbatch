@@ -12,7 +12,7 @@ set -euo pipefail
 source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env
 cd "$REPO"
-P=$HOME/edgefleet/packs
+P=${PACKS:-$HOME/edgefleet/packs}; mkdir -p "$P"
 python tools/annotation/make_review_pack.py --data "$DATA" --out "$P/review_test" --split test --only-events --normal-frac 0.25 || echo "FAIL review_test"
 python tools/annotation/make_review_pack.py --data "$DATA" --out "$P/review_val" --split val --only-events --normal-frac 0.15 || echo "FAIL review_val"
 python tools/annotation/make_delivery_marker.py --data "$DATA" --out "$P/marker_test" --minutes 10 || echo "FAIL marker"

@@ -11,7 +11,7 @@
 # Usage: bash hpc/autopilot.sh [--dry-run|--status]
 set -uo pipefail
 MODE=${1:-}
-REPO=$HOME/edgefleet/repo; ST=$HOME/edgefleet/state; MAX_TRIES=3
+REPO=$HOME/edgefleet/repo; ST=${EF_STATE:-$HOME/edgefleet/state}; MAX_TRIES=3
 export DATA_NODE=${DATA_NODE:-gnode053}
 STOP_AT=$(date -d '2026-12-13 20:00 +0530' +%s)      # repo freeze: nothing new is submitted after this
 mkdir -p "$ST"; cd "$REPO" || exit 1
@@ -30,6 +30,17 @@ STAGES=(
   "detector|persons|train_detector|--array=0|EXTRA=epochs=60"
   "rolepacks|persons|make_packs||"
 )
+
+if [[ -n ${MOCK:-} ]]; then   # same chain, tiny data, 1-2 epochs (see hpc/mock.sh)
+  STAGES=("mockdata||mock_data||" "${STAGES[@]}" "infer|autolabel|mock_infer||")
+  for i in "${!STAGES[@]}"; do case ${STAGES[$i]} in
+    autolabel*) STAGES[$i]="autolabel|mockdata|autolabel_events||" ;;
+    gate*)      STAGES[$i]="gate|autolabel|label_gate||GATE_ARGS=--min-matches 6 --min-train-rows ${MOCK_MIN_ROWS:-5} --min-per-hour ${MOCK_MIN_RATE:-20}" ;;
+    posegru*)   STAGES[$i]+="EXTRA=epochs=2 pre_epochs=2" ;;
+    video*)     STAGES[$i]+="EXTRA=epochs=1 accum=1" ;;
+    detector*)  STAGES[$i]="${STAGES[$i]/epochs=60/epochs=1}" ;;
+  esac; done
+fi
 
 rd() { cat "$ST/$1" 2>/dev/null || true; }
 state() {  # none | active | ok | failed | cancelled | unknown

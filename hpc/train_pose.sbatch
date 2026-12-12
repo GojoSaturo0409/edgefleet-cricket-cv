@@ -14,5 +14,5 @@ source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env
 cd "$REPO"
 for SEED in 0 1 2; do
-  python scripts/train_pose.py --data "$DATA" --labels "$DATA/labels/windows_all.csv" --out "$RUNS/pose/main/seed$SEED" seed=$SEED
+  python scripts/train_pose.py --data "$DATA" --labels "$DATA/labels/windows_all.csv" --out "$RUNS/pose/main/seed$SEED" seed=$SEED ${EXTRA:-}
 done

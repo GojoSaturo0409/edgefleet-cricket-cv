@@ -27,7 +27,7 @@ from cricketcv.roles.geometry import geometry_prior
 from cricketcv.roles.pitch import Pitch, find_pitch
 from cricketcv.segmentation.shots import boundaries_from_hists, frame_hist, shots_from_cuts
 from cricketcv.segmentation.views import build_view_classifier
-from cricketcv.segmentation.windows import delivery_windows, smooth_views
+from cricketcv.segmentation.windows import add_fpv_starts, delivery_windows, label_shot, smooth_views
 
 
 def _log(msg: str) -> None:
@@ -38,21 +38,27 @@ def _log(msg: str) -> None:
 def segment(video: str, cfg, info) -> tuple[list, list, dict]:
     sc = cfg.segmentation
     vc = build_view_classifier(cfg)
-    hists, views = [], {}
+    hists, views, buf = [], {}, []
+
+    def flush_views():
+        if buf:
+            views.update(zip([i for i, _ in buf], vc.predict_batch([f for _, f in buf])))
+            buf.clear()
     t0 = time.time()
     for i, small in enumerate(tqdm(iter_small_frames(video, sc.analysis_width, sc.analysis_height),
                                    total=info.n_frames, desc="pass1 segment", mininterval=10)):
         hists.append(frame_hist(small))
         if i % sc.view_stride == 0:
-            views[i] = vc.predict(small)
+            buf.append((i, small))
+            if len(buf) == 64:
+                flush_views()
+    flush_views()
     n = len(hists)
     cuts = boundaries_from_hists(np.stack(hists), sc.hist_threshold, sc.min_shot_frames)
+    cuts = add_fpv_starts(cuts, views, n, sc.view_stride, info.fps)
     shots = shots_from_cuts(cuts, n)
     for s in shots:
-        votes = Counter(views[i][0] for i in range(s.start, s.end) if i in views)
-        if votes:
-            v, c = votes.most_common(1)[0]
-            s.view, s.view_conf = v, c / sum(votes.values())
+        label_shot(s, views, info.fps)
     shots = smooth_views(shots)
     wins = delivery_windows(shots, info.fps, sc.min_fpv_seconds, sc.window_max_seconds, sc.fpv_min_seconds_between)
     stats = {"pass1_s": time.time() - t0, "frames": n, "shots": len(shots), "deliveries": len(wins),

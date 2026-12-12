@@ -31,6 +31,9 @@ class HeuristicViewClassifier:
             return "graphics", 0.5
         return "closeup", 0.5
 
+    def predict_batch(self, frames_bgr: list[np.ndarray]) -> list[tuple[str, float]]:
+        return [self.predict(f) for f in frames_bgr]
+
 
 def build_view_classifier(cfg) -> HeuristicViewClassifier:
     if cfg.segmentation.view_classifier == "probe":

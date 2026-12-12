@@ -55,6 +55,10 @@ class ProbeViewClassifier:
         p = np.exp(logits)
         return p / p.sum(1, keepdims=True)
 
+    def predict_batch(self, frames_bgr: list[np.ndarray]) -> list[tuple[str, float]]:
+        P = self.predict_proba(frames_bgr)
+        return [(self.views[int(p.argmax())], float(p.max())) for p in P]
+
     def predict(self, bgr_small: np.ndarray) -> tuple[str, float]:
         p = self.predict_proba([bgr_small])[0]
         k = int(p.argmax())

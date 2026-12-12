@@ -9,12 +9,13 @@ set -euo pipefail
 
 export DATA_NODE=${DATA_NODE:-gnode049}
 export REPO=${REPO:-$HOME/edgefleet/repo}
-export LOGS=$HOME/edgefleet/logs
+export LOGS=${EF_LOGS:-$HOME/edgefleet/logs}
 export SCR=/scratch/rahulsingal
-export ROOT=$SCR/edgefleet                   # data/, weights/, runs/, cache/ live here
+export MAIN_ROOT=$SCR/edgefleet              # data/, weights/, runs/, cache/ live here
+export ROOT=${EF_ROOT:-$MAIN_ROOT}           # mock runs (hpc/mock.sh) point data/ and runs/ at a throwaway root
 export DATA=$ROOT/data
 export RUNS=$ROOT/runs
-export WEIGHTS=$ROOT/weights
+export WEIGHTS=$MAIN_ROOT/weights            # weights and model caches are shared with mock runs
 export ENV_DIR=$SCR/envs/cricketcv
 export JOB_SCR=$SCR/jobs/${SLURM_JOB_ID:-manual}${SLURM_ARRAY_TASK_ID:+_$SLURM_ARRAY_TASK_ID}
 
@@ -22,16 +23,16 @@ if [[ "$(hostname -s)" != "$DATA_NODE" && "${ALLOW_OTHER_NODE:-0}" != 1 ]]; then
   echo "[common] WARNING: running on $(hostname -s) but DATA_NODE=$DATA_NODE; data may be missing" >&2
 fi
 
-mkdir -p "$JOB_SCR" "$DATA" "$RUNS" "$WEIGHTS" "$ROOT/cache" "$LOGS"
+mkdir -p "$JOB_SCR" "$DATA" "$RUNS" "$WEIGHTS" "$MAIN_ROOT/cache" "$LOGS"
 
-export HF_HOME=$ROOT/cache/hf
-export TORCH_HOME=$ROOT/cache/torch
-export YOLO_CONFIG_DIR=$ROOT/cache/ultralytics_cfg
+export HF_HOME=$MAIN_ROOT/cache/hf
+export TORCH_HOME=$MAIN_ROOT/cache/torch
+export YOLO_CONFIG_DIR=$MAIN_ROOT/cache/ultralytics_cfg
 export ULTRALYTICS_WEIGHTS=$WEIGHTS/pretrained
-export EASYOCR_MODULE_PATH=$ROOT/cache/easyocr
-export XDG_CACHE_HOME=$ROOT/cache/xdg
-export PIP_CACHE_DIR=$ROOT/cache/pip
-export MPLCONFIGDIR=$ROOT/cache/mpl
+export EASYOCR_MODULE_PATH=$MAIN_ROOT/cache/easyocr
+export XDG_CACHE_HOME=$MAIN_ROOT/cache/xdg
+export PIP_CACHE_DIR=$MAIN_ROOT/cache/pip
+export MPLCONFIGDIR=$MAIN_ROOT/cache/mpl
 export WANDB_MODE=offline
 export PYTHONNOUSERSITE=1                 # ignore ~/.local site-packages (they shadow env packages)
 mkdir -p "$HF_HOME" "$TORCH_HOME" "$YOLO_CONFIG_DIR" "$ULTRALYTICS_WEIGHTS" "$EASYOCR_MODULE_PATH" "$XDG_CACHE_HOME" "$MPLCONFIGDIR"
