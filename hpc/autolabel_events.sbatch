@@ -20,6 +20,7 @@ one() {
   local MATCH=$1
   [[ -f "$DATA/raw/$MATCH.mp4" ]] || { echo "skip $MATCH (no video yet)"; return; }
   [[ -f "$DATA/weak_labels/$MATCH.csv" && -z "${FORCE:-}" ]] && { echo "skip $MATCH (done)"; return; }
+  [[ -n "${STOP_AFTER:-}" && $(date +%s) -gt $(date -d "$STOP_AFTER" +%s) ]] && { echo "skip $MATCH (past $STOP_AFTER)"; return; }
   echo "== start $MATCH $(date +%T)"
   local G; IFS=, read -ra G <<<"${CUDA_VISIBLE_DEVICES:-0}"   # spread matches over the allocated GPUs
   export CUDA_VISIBLE_DEVICES=${G[$(( $(cksum <<<"$MATCH" | cut -d" " -f1) % ${#G[@]} ))]}

@@ -6,8 +6,8 @@
 #SBATCH --exclude=gnode[001-012,016-017,020-023,025-038,040-044]
 #SBATCH --gres=gpu:1
 #SBATCH --array=0-1
-#SBATCH --cpus-per-task=6
-#SBATCH --mem-per-cpu=3000
+#SBATCH --cpus-per-task=3
+#SBATCH --mem-per-cpu=4000
 #SBATCH --time=12:00:00
 # Umpire keypoint sequences for all labelled windows, sharded by match over the array (one GPU each).
 set -euo pipefail

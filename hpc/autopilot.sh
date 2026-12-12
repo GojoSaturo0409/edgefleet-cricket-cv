@@ -36,7 +36,7 @@ STAGES=(
   "cacheraw|clipcache|cache_clips||EXTRA=mask_scorebug=false"
   "videoraw|cacheraw|train_video|--array=0|EXTRA=mask_scorebug=false;TAG=unmasked"
   "fuse|video,posegru,detector,detsweep|fuse||TAG=provisional"
-  "infer1|fuse|infer_test||TAG=provisional"
+  "infer1|fuse|infer_test||TAG=provisional|$ST/INFER_GO"
   "demos1|infer1|demos||TAG=provisional"
   "fusefinal|fuse,videoraw|fuse||TAG=final|data/labels/verified/*review_val*.csv data/labels/verified/*review_test*.csv"
   "inferfinal|fusefinal|infer_test||TAG=final"

@@ -35,7 +35,8 @@ ROOT = Path(__file__).resolve().parents[1]
 DEFAULTS = dict(seed=0, backbone="MCG-NJU/videomae-base-finetuned-kinetics", n_fpv=6, n_follow=10, size=224,
                 epochs=20, batch=4, accum=4, lr=5e-5, head_lr=1e-3, layer_decay=0.75, weight_decay=0.05,
                 label_smoothing=0.1, warmup_epochs=2, mask_scorebug=True, freeze_backbone=False, workers=6,
-                train_jitter_clips=3, patience=6, grad_ckpt=True, cache_only=False)
+                train_jitter_clips=3, patience=6, grad_ckpt=True, cache_only=False,
+                epoch_samples=5000)  # windows drawn per epoch (class-balanced), at most the whole train set
 
 
 def read_labels(paths: list[str]) -> list[dict]:
@@ -233,7 +234,7 @@ def main() -> None:
         return
     counts = Counter(r["label"] for r in by["train"])
     w_cls = {k: 1.0 / counts[k] for k in counts}
-    sampler = WeightedRandomSampler([w_cls[r["label"]] for r in by["train"]], num_samples=len(by["train"]),
+    sampler = WeightedRandomSampler([w_cls[r["label"]] for r in by["train"]], num_samples=min(len(by["train"]), cfg.epoch_samples),
                                     replacement=True)
     dl = DataLoader(ds["train"], cfg.batch, sampler=sampler, num_workers=cfg.workers, drop_last=True,
                     persistent_workers=True)
