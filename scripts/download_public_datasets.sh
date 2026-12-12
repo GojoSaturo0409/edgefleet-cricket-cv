@@ -18,7 +18,7 @@ fi
 echo "[ok] SNOW -> $OUT/snow"
 
 # 2) FPV Shot Detection (Abbas et al.): annotations reference YouTube video ids + frame numbers;
-#    frames are rebuilt locally by scripts/rebuild_fpv_dataset.py (images themselves are on IEEE DataPort).
+#    the images themselves are on IEEE DataPort and are not redistributed here.
 if [[ ! -d fpv_annotations ]]; then
   git clone --depth 1 https://github.com/KumailAbb/FPVShotDetection fpv_annotations
   rm -rf fpv_annotations/.git

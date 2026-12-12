@@ -49,6 +49,10 @@ under-represented relative to a real match (§3.3, §8).
 
 ### 2.1 Overview
 
+![System overview: segmentation, people and roles, delivery outcome, exports](figures/architecture.png)
+
+The same flow with the details of each step:
+
 ```
 video ─► [A] pass 1: shot cuts (HSV histograms) + camera-view classifier (DINOv2 linear probe)
           │        ─► delivery windows = bowler's-end (FPV) shot + follow-up shots, ≤ 12 s
@@ -72,8 +76,6 @@ The pipeline reads the video three times (`src/cricketcv/pipeline.py`):
 2. **Pass 2** decodes only the frames inside delivery windows at full resolution, for detection, tracking, pitch
    geometry and umpire pose. Running the detector on every frame is a config option (`detection.scope=all`).
 3. **Pass 3** decodes the video once more to draw the overlays and write the per-frame exports.
-
-<!-- TODO: replace the ASCII diagram with a figure in docs/figures/. -->
 
 ### 2.2 Why we classify a delivery window rather than single frames
 
