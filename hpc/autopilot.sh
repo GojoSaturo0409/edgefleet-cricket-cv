@@ -1,0 +1,88 @@
+#!/bin/bash
+# One "tick" of the unattended M2/M3 chain. Runs on the Ada login node, does a few seconds of work and exits.
+# Called every 10 min by cron on the workstation (hpc/autopilot_cron.sh); user crontabs are disabled on Ada.
+#
+# Each tick submits every stage that is not done, chained with SLURM afterok dependencies, so the chain keeps moving
+# even if no further tick ever runs. Later ticks resubmit failed stages (MAX_TRIES attempts) and their dependants.
+# A stage you scancel yourself is left alone. State: ~/edgefleet/state/{<stage>.job,.deps,.tries}.
+#   touch ~/edgefleet/state/GO      allow submissions (do this once delivery segmentation has been checked)
+#   touch ~/edgefleet/state/PAUSE   stop submitting; running jobs are not touched
+#   rm ~/edgefleet/state/<stage>.*  force one stage to run again
+# Usage: bash hpc/autopilot.sh [--dry-run|--status]
+set -uo pipefail
+MODE=${1:-}
+REPO=$HOME/edgefleet/repo; ST=$HOME/edgefleet/state; MAX_TRIES=3
+export DATA_NODE=${DATA_NODE:-gnode053}
+STOP_AT=$(date -d '2026-12-13 20:00 +0530' +%s)      # repo freeze: nothing new is submitted after this
+mkdir -p "$ST"; cd "$REPO" || exit 1
+exec 9>"$ST/.lock"; flock -n 9 || { echo "another tick is running"; exit 0; }
+
+# stage | depends on | script | extra sbatch args | environment
+STAGES=(
+  "autolabel||autolabel_events||"
+  "gate|autolabel|label_gate||"
+  "packs|gate|make_packs||"
+  "persons|gate|autolabel_persons||ARGS=--other-per-match 0"
+  "poseseq|gate|extract_pose||"
+  "clipcache|gate|cache_clips||"
+  "posegru|poseseq|train_pose||"
+  "video|clipcache|train_video||"
+  "detector|persons|train_detector|--array=0|EXTRA=epochs=60"
+  "rolepacks|persons|make_packs||"
+)
+
+rd() { cat "$ST/$1" 2>/dev/null || true; }
+state() {  # none | active | ok | failed | cancelled | unknown
+  local j out; j=$(rd "$1.job"); [[ -z $j ]] && { echo none; return; }
+  out=$(sacct -X -n -P -j "$j" -o State 2>/dev/null) || { echo unknown; return; }
+  if [[ -z $out ]]; then echo unknown
+  elif grep -qE '^(PENDING|RUNNING|REQUEUED|COMPLETING|CONFIGURING|RESIZING|SUSPENDED)' <<<"$out"; then echo active
+  elif ! grep -qv '^COMPLETED' <<<"$out"; then echo ok
+  elif grep -qvE '^(COMPLETED|CANCELLED)' <<<"$out"; then echo failed
+  else echo cancelled; fi
+}
+
+allow=1; why=""
+[[ -f $ST/GO ]] || { allow=0; why="waiting for GO"; }
+[[ -f $ST/PAUSE ]] && { allow=0; why="paused"; }
+(( $(date +%s) >= STOP_AT )) && { allow=0; why="past the freeze time"; }
+[[ $MODE == --status ]] && { allow=0; why="status only"; }
+echo "== $(date '+%F %T') node=$DATA_NODE ${why:+($why)}"
+
+declare -A S
+for row in "${STAGES[@]}"; do
+  IFS='|' read -r name dep script args envs <<<"$row"
+  s=$(state "$name"); tries=$(rd "$name.tries"); tries=${tries:-0}; note=""
+  depjob=""; [[ -n $dep ]] && depjob=$(rd "$dep.job")
+  submit=0
+  case $s in
+    none) submit=1 ;;
+    failed) if (( tries < MAX_TRIES )); then submit=1; else note="GAVE UP after $tries tries: needs a look"; fi ;;
+    # SLURM cancels a stage when its dependency fails: resubmit only if that dependency has since been resubmitted.
+    cancelled) if [[ "$(rd "$name.deps")" != "$depjob" ]]; then submit=1; else note="cancelled: left alone"; fi ;;
+  esac
+  if (( submit )); then
+    d=()
+    if [[ -n $dep ]]; then
+      case ${S[$dep]} in
+        ok) ;;
+        active) d=(--dependency="afterok:$depjob" --kill-on-invalid-dep=yes) ;;
+        *) submit=0; note="blocked by $dep" ;;
+      esac
+    fi
+  fi
+  if (( submit && allow )); then
+    if [[ $MODE == --dry-run ]]; then s=active; note="would submit ${d[*]:-}"; echo "dry" >/dev/null
+    else
+      out=$( [[ -n $envs ]] && export "${envs%%=*}=${envs#*=}"; bash hpc/submit.sh "hpc/$script.sbatch" "${d[@]}" $args 2>&1 )
+      id=$(sed -n 's/^Submitted batch job \([0-9]*\).*/\1/p' <<<"$out")
+      if [[ -n $id ]]; then
+        echo "$id" >"$ST/$name.job"; echo "$depjob" >"$ST/$name.deps"
+        [[ $s == cancelled ]] || echo $((tries + 1)) >"$ST/$name.tries"
+        s=active; note="submitted $id"
+      else s=unsubmitted; note="sbatch refused: $(tail -1 <<<"$out")"; fi
+    fi
+  fi
+  S[$name]=$s
+  printf '%-10s %-11s job=%-8s tries=%s %s\n' "$name" "$s" "$(rd "$name.job")" "$(rd "$name.tries")" "$note"
+done
