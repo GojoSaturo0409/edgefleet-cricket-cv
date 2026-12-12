@@ -127,6 +127,11 @@ def _cache_one(job):
         print(f"cache fail {_DS[s].rows[i]['match_id']}:{_DS[s].rows[i]['delivery_id']}: {e}", flush=True)
 
 
+def _cache_many(chunk):
+    for job in chunk:
+        _cache_one(job)
+
+
 def layer_groups(model, cfg):
     """Layer-wise LR decay for the ViT encoder; head gets head_lr."""
     n_layers = model.config.num_hidden_layers
@@ -215,14 +220,15 @@ def main() -> None:
         jobs = [(s, i, range(cfg.train_jitter_clips + 1) if s == "train" else [0]) for s in by
                 for i in range(len(by[s]))]
         t0 = time.time()
+        chunks = [jobs[i:i + 16] for i in range(0, len(jobs), 16)]  # neighbours: same match
         with Pool(cfg.workers, maxtasksperchild=4) as pool:  # recycled workers return decord's memory
-            it = pool.imap_unordered(_cache_one, jobs, chunksize=16)  # neighbours: same match
-            for k in range(len(jobs)):
+            it = pool.imap_unordered(_cache_many, chunks)  # chunksize=1: only then does the iterator have a timeout
+            for k in range(len(chunks)):
                 # Pool waits forever for a worker the OOM killer took: the timeout turns that into a failed job
                 # (retried by the autopilot; finished clips are kept)
                 it.next(timeout=1200)
-                if k % 100 == 0:
-                    print(f"cached {k}/{len(jobs)} ({time.time() - t0:.0f}s)", flush=True)
+                if k % 10 == 0:
+                    print(f"cached {min(16 * (k + 1), len(jobs))}/{len(jobs)} ({time.time() - t0:.0f}s)", flush=True)
         print(f"cache done: {len(jobs)} windows in {time.time() - t0:.0f}s", flush=True)
         return
     counts = Counter(r["label"] for r in by["train"])
