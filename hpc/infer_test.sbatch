@@ -4,8 +4,8 @@
 #SBATCH --partition=u22
 #SBATCH --qos=medium
 #SBATCH --exclude=gnode[001-012,016-017,020-023,025-038,040-044]
-#SBATCH --cpus-per-task=6
-#SBATCH --mem-per-cpu=4500
+#SBATCH --cpus-per-task=4
+#SBATCH --mem-per-cpu=6000
 #SBATCH --time=24:00:00
 #SBATCH --gres=gpu:1
 #SBATCH --array=0-5
