@@ -1,6 +1,6 @@
 #!/bin/bash
 # One "tick" of the unattended M2/M3 chain. Runs on the Ada login node, does a few seconds of work and exits.
-# Called every 10 min by cron on the workstation (hpc/autopilot_cron.sh); user crontabs are disabled on Ada.
+# Called every 10 min by a small self-rescheduling SLURM job (hpc/tick.sbatch).
 #
 # Each tick submits every stage that is not done, chained with SLURM afterok dependencies, so the chain keeps moving
 # even if no further tick ever runs. Later ticks resubmit failed stages (MAX_TRIES attempts) and their dependants.

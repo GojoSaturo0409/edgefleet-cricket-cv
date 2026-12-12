@@ -1,5 +1,5 @@
 #!/bin/bash
-# Workstation side of the autopilot, run by cron every 10 min:
+# Workstation side of the autopilot, run by hand (hpc/tick.sbatch keeps the chain going on Ada without it):
 #   1. files dropped in ~/Documents/EdgeFleet-labels are copied into data/labels/ and pushed to Ada
 #   2. one autopilot tick on Ada (submits whatever is ready)
 #   3. results, demos, and the labelling packs for the helper are pulled back
