@@ -12,7 +12,7 @@
 set -uo pipefail
 MODE=${1:-}
 REPO=$HOME/edgefleet/repo; ST=${EF_STATE:-$HOME/edgefleet/state}; MAX_TRIES=3
-export DATA_NODE=${DATA_NODE:-gnode053}
+export DATA_NODE=${DATA_NODE:-gnode049}
 STOP_AT=$(date -d '2026-12-13 20:00 +0530' +%s)      # repo freeze: nothing new is submitted after this
 mkdir -p "$ST"; cd "$REPO" || exit 1
 exec 9>"$ST/.lock"; flock -n 9 || { echo "another tick is running"; exit 0; }

@@ -5,7 +5,7 @@
 #SBATCH --qos=medium
 #SBATCH --exclude=gnode[001-012,016-017,020-023,025-038,040-044]
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=6
 #SBATCH --mem-per-cpu=3000
 #SBATCH --time=06:00:00
 # Person/role pre-labels (YOLO11x + geometry) for all segmented matches -> $DATA/persons (YOLO format).

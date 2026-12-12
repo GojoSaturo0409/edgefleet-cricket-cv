@@ -4,7 +4,7 @@
 #SBATCH --partition=u22
 #SBATCH --qos=medium
 #SBATCH --exclude=gnode[001-012,016-017,020-023,025-038,040-044]
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=6
 #SBATCH --mem-per-cpu=3000
 #SBATCH --time=04:00:00
 # Human-review packs -> ~/edgefleet/packs (shared home: scp to a laptop and open the .html files).

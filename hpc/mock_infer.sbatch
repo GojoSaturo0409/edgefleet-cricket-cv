@@ -5,7 +5,7 @@
 #SBATCH --qos=medium
 #SBATCH --exclude=gnode[001-012,016-017,020-023,025-038,040-044]
 #SBATCH --gres=gpu:1
-#SBATCH --cpus-per-task=8
+#SBATCH --cpus-per-task=6
 #SBATCH --mem-per-cpu=3000
 #SBATCH --time=01:00:00
 # End-to-end pipeline on 3 minutes of a mock video; fails if any output is missing or no delivery is found.
