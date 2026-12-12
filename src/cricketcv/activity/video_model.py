@@ -33,13 +33,19 @@ def sample_indices(start: int, fpv_end: int, end: int, n_fpv: int = 6, n_follow:
     return np.concatenate([seg(start, fpv_end, n_fpv), seg(fpv_end, end, n_follow)])
 
 
-def load_frames(video: str | Path, idx: np.ndarray, box: tuple[int, int, int, int] | None, size: int = 224
-                ) -> np.ndarray:
-    """-> uint8 (T, size, size, 3) RGB, score bug masked, full frame squashed to a square (keeps the whole field)."""
+_READER: tuple = (None, None)  # last opened (path, decord reader): opening indexes the whole file, seconds on a full match
+
+
+def read_frames(video: str | Path, idx: np.ndarray) -> np.ndarray:
+    """-> uint8 (T, H, W, 3) RGB at the source resolution."""
+    global _READER
     try:
         import decord
 
-        vr = decord.VideoReader(str(video), num_threads=2)
+        if _READER[0] != str(video):
+            _READER = (None, None)
+            _READER = (str(video), decord.VideoReader(str(video), num_threads=2))
+        vr = _READER[1]
         idx = np.clip(idx, 0, len(vr) - 1)
         frames = vr.get_batch(list(idx)).asnumpy()  # RGB
     except Exception:
@@ -50,6 +56,11 @@ def load_frames(video: str | Path, idx: np.ndarray, box: tuple[int, int, int, in
             ok, f = cap.read()
             frames.append(cv2.cvtColor(f, cv2.COLOR_BGR2RGB) if ok else (frames[-1] if frames else None))
         frames = np.stack(frames)
+    return frames
+
+
+def mask_resize(frames: np.ndarray, box: tuple[int, int, int, int] | None, size: int = 224) -> np.ndarray:
+    """-> uint8 (T, size, size, 3), score bug masked, full frame squashed to a square (keeps the whole field)."""
     out = np.empty((len(frames), size, size, 3), np.uint8)
     for k, f in enumerate(frames):
         if box is not None:
@@ -58,6 +69,11 @@ def load_frames(video: str | Path, idx: np.ndarray, box: tuple[int, int, int, in
             f[y1:y2, x1:x2] = 0
         out[k] = cv2.resize(f, (size, size), interpolation=cv2.INTER_AREA)
     return out
+
+
+def load_frames(video: str | Path, idx: np.ndarray, box: tuple[int, int, int, int] | None, size: int = 224
+                ) -> np.ndarray:
+    return mask_resize(read_frames(video, idx), box, size)
 
 
 def to_tensor(clip: np.ndarray):

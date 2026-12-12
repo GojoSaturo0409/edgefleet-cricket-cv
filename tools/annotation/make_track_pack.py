@@ -6,8 +6,8 @@ make (GPU):  cut a clip (default 12 s) from a test match, pre-label persons with
              frames/*.jpg + prelabels.json + track_review.html.
 review:      click a box -> type an ID (digits, Enter) -> the new ID is applied to that track in this frame AND all
              later frames, swapping with any box that already had the new ID (fixes ID switches in one go); X/Delete removes a box; drag on empty space adds one (then
-             type its ID); Left/Right = frame; S = save gt_tracks.json.
-apply:       python tools/annotation/make_track_pack.py apply --pack <dir> --gt gt_tracks.json
+             type its ID); Left/Right = frame; S = save <clip>.json.
+apply:       python tools/annotation/make_track_pack.py apply --pack <dir> --gt <clip>.json
              -> data/labels/gt_tracks/<clip>.json  {match, start_frame, stride, frames: {frame: [[id,x1,y1,x2,y2]...]}}
 
 python tools/annotation/make_track_pack.py make --data $DATA --match eng_pak_t20i --start-s 1834 --out $DATA/track_pack
@@ -57,7 +57,7 @@ document.addEventListener('keydown',e=>{const k=e.key;
  else if(k==='ArrowRight'){fi=Math.min(F.length-1,fi+1);sel=-1;load()}else if(k==='ArrowLeft'){fi=Math.max(0,fi-1);sel=-1;load()}
  else if(k==='s'||k==='S'){save()}});
 function save(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(st)],{type:'application/json'}));
- a.download='gt_tracks.json';a.click()}
+ a.download=META.clip+'.json';a.click()}
 load();
 </script></body></html>"""
 

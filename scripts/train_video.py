@@ -28,7 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from omegaconf import OmegaConf  # noqa: E402
 
 from cricketcv import OUTCOMES  # noqa: E402
-from cricketcv.activity.video_model import load_frames, sample_indices, to_tensor  # noqa: E402
+from cricketcv.activity.video_model import load_frames, mask_resize, read_frames, sample_indices, to_tensor  # noqa: E402
 from cricketcv.config import seed_everything  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -60,19 +60,42 @@ class WindowDataset:
     def __len__(self):
         return len(self.rows)
 
-    def clip(self, r, variant: int) -> np.ndarray:
-        tag = "m" if self.cfg.mask_scorebug else "u"
-        f = self.cache / f"{r['match_id']}_{int(r['delivery_id']):04d}_{tag}{variant}.npy"
-        if f.exists():
-            return np.load(f)
+    def path(self, r, variant: int, masked: bool) -> Path:
+        return self.cache / f"{r['match_id']}_{int(r['delivery_id']):04d}_{'m' if masked else 'u'}{variant}.npy"
+
+    def indices(self, r, variant: int) -> np.ndarray:
         rng = np.random.default_rng(zlib.crc32(f"{r['match_id']}:{r['delivery_id']}:{variant}".encode())) if variant else None
-        idx = sample_indices(int(r["start_frame"]), int(r["fpv_end"]), int(r["end_frame"]), self.cfg.n_fpv,
-                             self.cfg.n_follow, rng)
-        box = self.boxes.get(r["match_id"]) if self.cfg.mask_scorebug else None
-        c = load_frames(self.data / "raw" / f"{r['match_id']}.mp4", idx, box, self.cfg.size)
+        return sample_indices(int(r["start_frame"]), int(r["fpv_end"]), int(r["end_frame"]), self.cfg.n_fpv,
+                              self.cfg.n_follow, rng)
+
+    @staticmethod
+    def save(f: Path, c: np.ndarray) -> None:
         tmp = f.with_name(f"{f.stem}.{os.getpid()}.tmp.npy")  # atomic: concurrent seed jobs share the cache
         np.save(tmp, c)
         os.replace(tmp, f)
+
+    def cache_window(self, r, variants) -> None:
+        """Decode a window once and store all its variants, with and without the score-bug mask."""
+        todo = [v for v in variants if not (self.path(r, v, True).exists() and self.path(r, v, False).exists())]
+        if not todo:
+            return
+        idx = {v: self.indices(r, v) for v in todo}
+        uniq = np.unique(np.concatenate(list(idx.values())))
+        frames = read_frames(self.data / "raw" / f"{r['match_id']}.mp4", uniq)
+        for masked in (True, False):
+            small = mask_resize(frames, self.boxes.get(r["match_id"]) if masked else None, self.cfg.size)
+            for v in todo:
+                if not self.path(r, v, masked).exists():
+                    self.save(self.path(r, v, masked), small[np.searchsorted(uniq, idx[v])])
+
+    def clip(self, r, variant: int) -> np.ndarray:
+        f = self.path(r, variant, bool(self.cfg.mask_scorebug))
+        if f.exists():
+            return np.load(f)
+        idx = self.indices(r, variant)
+        box = self.boxes.get(r["match_id"]) if self.cfg.mask_scorebug else None
+        c = load_frames(self.data / "raw" / f"{r['match_id']}.mp4", idx, box, self.cfg.size)
+        self.save(f, c)
         return c
 
     def __getitem__(self, i):
@@ -97,11 +120,11 @@ _DS: dict = {}
 
 
 def _cache_one(job):
-    s, i, v = job
+    s, i, vs = job
     try:
-        _DS[s].clip(_DS[s].rows[i], v)
+        _DS[s].cache_window(_DS[s].rows[i], vs)
     except Exception as e:  # one unreadable window must not kill the pre-pass
-        print(f"cache fail {_DS[s].rows[i]['match_id']}:{_DS[s].rows[i]['delivery_id']} v{v}: {e}", flush=True)
+        print(f"cache fail {_DS[s].rows[i]['match_id']}:{_DS[s].rows[i]['delivery_id']}: {e}", flush=True)
 
 
 def layer_groups(model, cfg):
@@ -189,14 +212,14 @@ def main() -> None:
 
         global _DS
         _DS = ds
-        jobs = [(s, i, v) for s in by for i in range(len(by[s]))
-                for v in (range(cfg.train_jitter_clips + 1) if s == "train" else [0])]
+        jobs = [(s, i, range(cfg.train_jitter_clips + 1) if s == "train" else [0]) for s in by
+                for i in range(len(by[s]))]
         t0 = time.time()
         with Pool(cfg.workers) as pool:
-            for k, _ in enumerate(pool.imap_unordered(_cache_one, jobs, chunksize=4)):
-                if k % 500 == 0:
+            for k, _ in enumerate(pool.imap_unordered(_cache_one, jobs, chunksize=16)):  # neighbours: same match
+                if k % 100 == 0:
                     print(f"cached {k}/{len(jobs)} ({time.time() - t0:.0f}s)", flush=True)
-        print(f"cache done: {len(jobs)} clips in {time.time() - t0:.0f}s", flush=True)
+        print(f"cache done: {len(jobs)} windows in {time.time() - t0:.0f}s", flush=True)
         return
     counts = Counter(r["label"] for r in by["train"])
     w_cls = {k: 1.0 / counts[k] for k in counts}
