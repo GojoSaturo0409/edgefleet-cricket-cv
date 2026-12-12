@@ -42,8 +42,19 @@ def to_three_class(outcome: str) -> str:
     return "boundary" if outcome in ("boundary_four", "boundary_six") else outcome
 
 
+def weighted_lr(w: float):
+    """p ~ video * pose^w written as a logistic regression on [log video, log pose]; w = 0 is the video model alone."""
+    from sklearn.linear_model import LogisticRegression
+
+    n = len(OUTCOMES)
+    lr = LogisticRegression()
+    lr.classes_, lr.n_features_in_ = np.arange(n), 2 * n
+    lr.coef_, lr.intercept_ = np.hstack([np.eye(n), w * np.eye(n)]), np.zeros(n)
+    return lr
+
+
 class LogFusion:
-    """Late fusion: logistic regression on log-probabilities of [video, pose] (fitted on val; pickled)."""
+    """Late fusion: logistic regression on log-probabilities of [video, pose] (chosen on val; pickled)."""
 
     def __init__(self, lr):
         self.lr = lr

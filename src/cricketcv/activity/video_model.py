@@ -36,7 +36,13 @@ def sample_indices(start: int, fpv_end: int, end: int, n_fpv: int = 6, n_follow:
 # last opened (path, decord reader, calls): opening indexes the whole file, seconds on a full match. decord's memory grows
 # with every seek, so the reader is reopened after READER_CALLS reads.
 _READER: tuple = (None, None, 0)
-READER_CALLS = 40
+READER_CALLS = 10  # 40 reached 13 GB on a 3.7 h, 50 fps match
+
+
+def close_reader() -> None:
+    """Drop the cached reader and its memory (call when done with a video)."""
+    global _READER
+    _READER = (None, None, 0)
 
 
 def read_frames(video: str | Path, idx: np.ndarray) -> np.ndarray:

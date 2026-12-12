@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Fusion training (on VAL) + activity evaluation (on TEST) + ablation table.
+"""Fusion selection and training (on VAL) + activity evaluation (on TEST) + ablation table.
 
 Inputs: per-window prediction CSVs from train_video.py (pred_{val,test}.csv, one dir per seed / variant) and
 train_pose.py (pred_{val,test}.csv incl. rule-baseline columns).
@@ -8,7 +8,8 @@ Outputs (eval/):
   activity_metrics.json        5-class + 3-class metrics of the final fused model on test (+ ECE)
   activity_ablation.csv        C1, C2-rules, C2-learned, fused (+ unmasked C1 if given), mean ± std over seeds
   confusion_5class.png / confusion_3class.png
-  weights/fusion.joblib        logistic regression fitted on val
+  fusion_selection.json        leave-one-match-out scores on val of every fusion rule, and the one chosen
+  weights/fusion.joblib        the chosen rule (may be "video only" if the umpire stream does not help on val)
 
 python scripts/eval_activity.py --video $RUNS/video/seed{0,1,2} --pose $RUNS/pose/seed{0,1,2} \
     [--video-unmasked $RUNS/video_unmasked/seed0] --out eval/
@@ -25,8 +26,12 @@ import numpy as np
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from cricketcv import OUTCOMES  # noqa: E402
-from cricketcv.activity.outcome import LogFusion, to_three_class  # noqa: E402
+from cricketcv.activity.outcome import LogFusion, to_three_class, weighted_lr  # noqa: E402
 
+# Fusion rules compared on val, simplest first (a later one must be strictly better to be chosen). The plain logistic
+# regression is unweighted: class_weight="balanced" turned 11 val leg byes into ~120 leg-bye predictions.
+RULES = {"video only": 0.0, "video x pose^0.1": 0.1, "video x pose^0.25": 0.25, "video x pose^0.5": 0.5,
+         "logistic regression": None}
 THREE = ["normal", "wide", "leg_bye", "boundary"]
 
 
@@ -70,6 +75,27 @@ def metrics(probs: np.ndarray, labels: list[str]) -> dict:
     }
 
 
+def fit_rule(w: float | None, X: np.ndarray, y: np.ndarray) -> LogFusion:
+    from sklearn.linear_model import LogisticRegression
+
+    return LogFusion(weighted_lr(w) if w is not None else
+                     LogisticRegression(C=1.0, max_iter=3000).fit(np.log(X + 1e-4), y))
+
+
+def val_scores(X: np.ndarray, y: np.ndarray, groups: np.ndarray) -> dict[str, float]:
+    """Macro-F1 on val of each fusion rule, leave-one-match-out."""
+    from sklearn.metrics import f1_score
+
+    out = {}
+    for name, w in RULES.items():
+        pred = np.zeros(len(y), int)
+        for g in np.unique(groups):
+            m = groups == g
+            pred[m] = fit_rule(w, X[~m], y[~m]).predict_proba(X[m]).argmax(1)
+        out[name] = float(f1_score(y, pred, average="macro", labels=range(len(OUTCOMES)), zero_division=0))
+    return out
+
+
 def plot_cm(cm, names, path, title):
     import matplotlib
     matplotlib.use("Agg")
@@ -101,8 +127,10 @@ def main() -> None:
     ap.add_argument("--fusion-out", type=Path, default=Path("weights/fusion.joblib"))
     ap.add_argument("--truth", type=Path, help="label table (build_labels.py); TEST is scored only on its "
                     "label_source=human rows, with those labels")
+    ap.add_argument("--weak-test", action="store_true", help="provisional run: --truth supplies the human VAL labels "
+                    "(fusion choice), TEST is still scored on weak labels")
     a = ap.parse_args()
-    truth, val_fix = None, {}
+    truth, val_fix, kept = None, {}, None
     if a.truth:
         T = list(csv.DictReader(open(a.truth)))
         truth = {(r["match_id"], r["delivery_id"]): r["label"] for r in T
@@ -112,14 +140,15 @@ def main() -> None:
         val_fix = {k: v for k, v in hv.items() if v in OUTCOMES}
         kept = {(r["match_id"], r["delivery_id"]) for r in T if r["split"] == "val"}
         print(f"human-verified windows: test {len(truth)}, val {len(hv)}")
-        if not truth:
+        if a.weak_test:
+            truth = None
+        elif not truth:
             sys.exit("no human-verified test windows in --truth")
-    from sklearn.linear_model import LogisticRegression
-
     a.out.mkdir(parents=True, exist_ok=True)
     rows, final = [], None
     n_seeds = max(len(a.video), len(a.pose), 1)
     per_variant: dict[str, list[dict]] = {}
+    fus = []   # per seed: val X, y, match ids; test X; test labels
     for k in range(n_seeds):
         V = {s: load(a.video[k] / f"pred_{s}.csv") for s in ("val", "test")} if k < len(a.video) else None
         P = {s: load(a.pose[k] / f"pred_{s}.csv") for s in ("val", "test")} if k < len(a.pose) else None
@@ -128,6 +157,7 @@ def main() -> None:
         keys = {s: sorted(set.intersection(*[set(d[s]) for d in (V, P) if d])) for s in ("val", "test")}
         if truth is not None:
             keys["test"] = [kk for kk in keys["test"] if kk in truth]
+        if kept is not None:
             # drop val windows a reviewer rejected (absent from the table) or moved out of the 5 classes
             keys["val"] = [kk for kk in keys["val"] if kk in kept and (kk not in hv or kk in val_fix)]
         lab = {s: [(V or P)[s][kk][0] for kk in keys[s]] for s in keys}
@@ -144,17 +174,9 @@ def main() -> None:
         if V and P:
             Xv = np.concatenate([np.stack([V["val"][kk][1] for kk in keys["val"]]),
                                  np.stack([P["val"][kk][1] for kk in keys["val"]])], 1)
-            yv = [OUTCOMES.index(l) for l in lab["val"]]
-            lr = LogisticRegression(C=1.0, max_iter=2000, class_weight="balanced").fit(np.log(Xv + 1e-4), yv)
+            yv = np.array([OUTCOMES.index(l) for l in lab["val"]])
             Xt = np.concatenate([variants["C1 video"], variants["C2 pose learned"]], 1)
-            pt = np.zeros((len(Xt), len(OUTCOMES)))
-            pt[:, lr.classes_] = lr.predict_proba(np.log(Xt + 1e-4))
-            variants["C1+C2 fused (LR on val)"] = pt
-            if k == 0:
-                import joblib
-
-                a.fusion_out.parent.mkdir(parents=True, exist_ok=True)
-                joblib.dump(LogFusion(lr), a.fusion_out)
+            fus.append((Xv, yv, np.array([kk[0] for kk in keys["val"]]), Xt, lab["test"]))
         if k < len(a.video_unmasked):
             U = load(a.video_unmasked[k] / "pred_test.csv")
             ku = [kk for kk in keys["test"] if kk in U]
@@ -165,9 +187,28 @@ def main() -> None:
             probs, labels = (v if isinstance(v, tuple) else (v, lab["test"]))
             per_variant.setdefault(name, []).append(metrics(probs, labels))
         if k == 0:
-            best_name = "C1+C2 fused (LR on val)" if "C1+C2 fused (LR on val)" in variants else list(variants)[-1]
+            best_name = list(variants)[0]
             final = (best_name, metrics(variants[best_name] if not isinstance(variants[best_name], tuple)
                                         else variants[best_name][0], lab["test"]))
+    if fus:
+        import joblib
+
+        per_seed = [val_scores(X, y, g) for X, y, g, _, _ in fus]
+        cv = {n: float(np.mean([s[n] for s in per_seed])) for n in RULES}
+        chosen = max(cv, key=cv.get)   # ties: the first, i.e. the simplest
+        (a.out / "fusion_selection.json").write_text(json.dumps(
+            {"chosen": chosen, "val_macro_f1_leave_one_match_out": cv, "seeds": len(fus)}, indent=2))
+        print("fusion:", chosen, {n: round(v, 3) for n, v in cv.items()}, flush=True)
+        for k, (X, y, _, Xt, lt) in enumerate(fus):
+            for n, w in RULES.items():
+                if n == "video only":
+                    continue   # = the C1 row
+                m = metrics(fit_rule(w, X, y).predict_proba(Xt), lt)
+                per_variant.setdefault(f"C1+C2 {n}", []).append(m)
+                if k == 0 and n == chosen:
+                    final = (f"C1+C2 {n}", m)
+        a.fusion_out.parent.mkdir(parents=True, exist_ok=True)
+        joblib.dump(fit_rule(RULES[chosen], *fus[0][:2]), a.fusion_out)
     for name, ms in per_variant.items():
         f5 = [m["macro_f1"] for m in ms]
         f3 = [m["three_class"]["macro_f1"] for m in ms]

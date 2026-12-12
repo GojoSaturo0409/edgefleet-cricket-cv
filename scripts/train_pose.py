@@ -48,13 +48,21 @@ def pad(batch, max_len):
     return torch.tensor(X), torch.tensor(M), torch.tensor([y for _, y in batch])
 
 
+def class_weights(cnt: Counter):
+    """Inverse-square-root frequency, mean 1 over the classes present; exactly 0 for absent ones. An absent class must
+    not get a weight: with label smoothing its (large) weight alone would push every prediction towards it."""
+    import torch
+
+    w = torch.tensor([cnt[k] ** -0.5 if cnt.get(k) else 0.0 for k in range(len(GESTURES))])
+    return w / w.sum() * (w > 0).sum()
+
+
 def run_epochs(model, train, val, cfg, epochs, device, out_path):
     import torch
 
     opt = torch.optim.AdamW(model.parameters(), lr=cfg.lr, weight_decay=1e-2)
     cnt = Counter(y for _, y in train)
-    w = torch.tensor([1.0 / max(cnt.get(k, 0), 1) for k in range(len(GESTURES))])
-    w = (w / w.sum() * len([k for k in cnt])).to(device)
+    w = class_weights(cnt).to(device)
     crit = torch.nn.CrossEntropyLoss(weight=w, label_smoothing=0.1)
     best, bad = -1, 0
     for ep in range(epochs):

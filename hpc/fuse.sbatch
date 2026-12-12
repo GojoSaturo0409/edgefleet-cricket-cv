@@ -8,7 +8,7 @@
 #SBATCH --mem-per-cpu=3000
 #SBATCH --time=01:00:00
 # Publish the trained models to $ROOT/models and fit the video+pose fusion on VAL.
-#   TAG=provisional  weak labels only; metrics go to $RUNS/eval_provisional and must not be reported
+#   TAG=provisional  human val labels if they are in (fusion choice), weak test labels; metrics go to $RUNS/eval_provisional and must not be reported
 #   TAG=final        human-verified val and test labels; metrics go to eval/
 set -euo pipefail
 source "$HOME/edgefleet/repo/hpc/common.sh"
@@ -22,6 +22,10 @@ cp "$RUNS/pose/main/${PS[0]}"/{pose_gru.pt,meta.json} "$M/pose_gru/"
 cp "$RUNS/video/main/${VS[0]}"/{config.json,meta.json,model.safetensors} "$M/videomae_outcome/"
 cp "$WEIGHTS/view_probe.pt" "$M/"
 T=(); OUT=$RUNS/eval_provisional
+if [[ $TAG != final ]] && compgen -G "data/labels/verified/*review_val*.csv" >/dev/null; then
+  python scripts/build_labels.py --data "$DATA" >/dev/null
+  T=(--truth "$DATA/labels/windows.csv" --weak-test)
+fi
 if [[ $TAG == final ]]; then
   python scripts/build_labels.py --data "$DATA"
   T=(--truth "$DATA/labels/windows.csv"); OUT=eval

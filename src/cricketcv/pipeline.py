@@ -192,7 +192,7 @@ def analyse(video: str, cfg, info, shots, wins) -> tuple[list, dict, dict]:
 def classify_windows(cfg, info, wins, pose) -> list[dict]:
     video_model = None
     if cfg.activity.video_model:
-        from cricketcv.activity.video_model import VideoOutcomeModel
+        from cricketcv.activity.video_model import VideoOutcomeModel, close_reader
 
         video_model = VideoOutcomeModel(cfg.activity.video_model, cfg.device)
     gesture = None
@@ -229,6 +229,8 @@ def classify_windows(cfg, info, wins, pose) -> list[dict]:
             "gesture_probs": {k: round(float(v), 4) for k, v in zip(GESTURES, gp)},
             "umpire_signal_frame": None if sig_frame is None else int(sig_frame),
         })
+    if video_model:
+        close_reader()  # decord holds gigabytes after a long match; the export pass needs none of it
     return out
 
 

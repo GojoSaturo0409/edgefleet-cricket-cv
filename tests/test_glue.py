@@ -153,3 +153,31 @@ def test_sequence_and_outcome_mapping():
 def test_normalise_rejects_missing_torso():
     k = np.zeros((17, 3))
     assert normalise(k) is None
+
+
+def test_weighted_lr_is_video_only_at_zero():
+    import pytest
+
+    pytest.importorskip("sklearn")
+    from cricketcv.activity.outcome import LogFusion, weighted_lr
+
+    v, p = np.array([[.6, .1, .1, .1, .1]]), np.array([[.1, .6, .1, .1, .1]])
+    X = np.hstack([v, p])
+    assert np.allclose(LogFusion(weighted_lr(0.0)).predict_proba(X), v, atol=1e-3)
+    q = v * p ** 0.5
+    assert np.allclose(LogFusion(weighted_lr(0.5)).predict_proba(X), q / q.sum(), atol=1e-2)
+
+
+def test_class_weights_ignore_absent_classes():
+    import importlib.util
+    from collections import Counter
+    from pathlib import Path
+
+    import pytest
+
+    pytest.importorskip("torch")
+    s = importlib.util.spec_from_file_location("tp", Path(__file__).parents[1] / "scripts/train_pose.py")
+    m = importlib.util.module_from_spec(s)
+    s.loader.exec_module(m)
+    w = m.class_weights(Counter({0: 1800, 1: 100, 2: 20}))
+    assert (w[3:] == 0).all() and w[2] > w[1] > w[0] > 0
