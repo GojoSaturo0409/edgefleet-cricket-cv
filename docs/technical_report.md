@@ -581,7 +581,8 @@ Failure cases to check, and to describe where they occur:
 - **Labels from broadcast cues.**
   - Training labels were not checked by a person. They come from Cricsheet through the score-bug text, and can be wrong when
     the alignment slips or the window is a replay.
-  - Videos whose score bug could not be read give no training labels: most BBL highlights, the MLC matches and two others.
+  - Videos whose score bug could not be read give no training labels: 8 of the 21
+    train videos, including all BBL ones and the one MLC match. Training data therefore covers fewer broadcasters than §3.1.
   - Test metrics use human labels only, but training noise remains. Validation labels are also partly weak, so
     model selection and fusion are tuned partly on weak labels.
 - **The verified test set over-represents events.** It holds every weak-labelled event window but only a 25%
