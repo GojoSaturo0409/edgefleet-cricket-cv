@@ -13,10 +13,11 @@ set -euo pipefail
 source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env
 cd "$REPO"
+source "$ROOT/models/selected.env"
 P=${PACKS:-$HOME/edgefleet/packs}/tracks_test
 for f in data/labels/tracks_raw/*.json; do
   python tools/annotation/make_track_pack.py apply --pack "$P/$(basename "$f" .json)" --gt "$f"
 done
 python scripts/eval_tracking.py --data "$DATA" --tag coco
-python scripts/eval_tracking.py --data "$DATA" --tag finetuned detection.weights="$ROOT/models/role_yolo11m.pt" detection.role_classes=true
+python scripts/eval_tracking.py --data "$DATA" --tag finetuned detection.weights="$ROOT/models/role_detector.pt" detection.role_classes=true detection.imgsz="$TUNED_IMGSZ"
 python scripts/collect_results.py --data "$DATA" --runs "$RUNS"

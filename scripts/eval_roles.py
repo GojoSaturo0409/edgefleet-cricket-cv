@@ -12,7 +12,7 @@ the roles agree. Unmatched predictions are FP for their role, unmatched GT are F
 the four non-'other' roles (and over all five).
 
 python scripts/eval_roles.py --data $DATA --tag coco      [key=value overrides of configs/infer.yaml]
-python scripts/eval_roles.py --data $DATA --tag finetuned detection.weights=$WEIGHTS/role_yolo11m.pt detection.role_classes=true
+python scripts/eval_roles.py --data $DATA --tag finetuned detection.weights=$WEIGHTS/role_detector.pt detection.role_classes=true
 """
 from __future__ import annotations
 

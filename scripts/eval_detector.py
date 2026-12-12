@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Per-role AP of the fine-tuned detector on hand-corrected TEST images only -> eval/detection_metrics.json.
 
-python scripts/eval_detector.py --data $DATA --weights $ROOT/models/role_yolo11m.pt
+python scripts/eval_detector.py --data $DATA --weights $ROOT/models/role_detector.pt
 """
 import argparse
 import json

@@ -99,7 +99,7 @@ python scripts/train_detector.py --config configs/detector.yaml model=yolo11m.pt
 python scripts/train_video.py --labels $DATA/labels/windows_all.csv --data $DATA --out runs/video/seed0 seed=0
 python scripts/train_pose.py --data $DATA --labels $DATA/labels/windows_all.csv --out runs/pose/seed0 seed=0
 python scripts/eval_activity.py --video runs/video/seed{0,1,2} --pose runs/pose/seed{0,1,2} --truth $DATA/labels/windows.csv
-python scripts/eval_roles.py --data $DATA --tag finetuned detection.weights=weights/role_yolo11m.pt detection.role_classes=true
+python scripts/eval_roles.py --data $DATA --tag finetuned detection.weights=weights/role_detector.pt detection.role_classes=true
 python scripts/eval_tracking.py --data $DATA
 python scripts/eval_segmentation.py --data $DATA
 ```

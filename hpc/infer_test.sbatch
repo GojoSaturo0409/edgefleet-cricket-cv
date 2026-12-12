@@ -19,9 +19,10 @@ MATCH=$(python -c "import csv,sys;r=[x['match_id'] for x in csv.DictReader(open(
 [[ -f "$DATA/raw/$MATCH.mp4" || "$ROOT" != *_mock ]] || { echo "mock: $MATCH not in the mock data"; exit 0; }
 O=$RUNS/infer_test/$TAG/$MATCH
 [[ $TAG != final && -s "$O/events.json" && -z "${FORCE:-}" ]] && { echo "done already"; exit 0; }
+source "$M/selected.env"
 python scripts/infer.py --video "$DATA/raw/$MATCH.mp4" --out "$O" ${ARGS:-} \
   analysis_cache="$RUNS/infer_test/cache/$MATCH.pkl" \
-  detection.weights="$M/role_yolo11m.pt" detection.role_classes=true \
+  detection.weights="$DET_WEIGHTS" detection.role_classes="$DET_ROLES" detection.imgsz="$DET_IMGSZ" \
   activity.gesture=learned activity.gesture_model="$M/pose_gru" \
   activity.video_model="$M/videomae_outcome" activity.fusion_model="$M/fusion_$TAG.joblib"
 echo "INFER $MATCH DONE"

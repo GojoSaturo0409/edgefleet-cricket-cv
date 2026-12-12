@@ -15,21 +15,24 @@ source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env
 cd "$REPO"
 TAG=${TAG:-provisional}; M=$ROOT/models; mkdir -p "$M/pose_gru" "$M/videomae_outcome"
-cp "$RUNS"/detector/yolo11m_1280/weights/best.pt "$M/role_yolo11m.pt"
-cp "$RUNS"/pose/main/seed0/{pose_gru.pt,meta.json} "$M/pose_gru/"
-cp "$RUNS"/video/main/seed0/{config.json,meta.json,model.safetensors} "$M/videomae_outcome/"
+python scripts/select_models.py --runs "$RUNS" --out "$M"   # best detector and seeds by validation score
+source "$M/selected.env"; VS=($VIDEO_SEEDS); PS=($POSE_SEEDS)
+[[ ${#VS[@]} == 3 && ${#PS[@]} == 3 ]] || { echo "expected 3 seeds each"; exit 1; }
+cp "$RUNS/pose/main/${PS[0]}"/{pose_gru.pt,meta.json} "$M/pose_gru/"
+cp "$RUNS/video/main/${VS[0]}"/{config.json,meta.json,model.safetensors} "$M/videomae_outcome/"
 cp "$WEIGHTS/view_probe.pt" "$M/"
 T=(); OUT=$RUNS/eval_provisional
 if [[ $TAG == final ]]; then
   python scripts/build_labels.py --data "$DATA"
   T=(--truth "$DATA/labels/windows.csv"); OUT=eval
+  mkdir -p eval; cp "$M/selection.json" eval/model_selection.json
 fi
 U=(); [[ -f "$RUNS/video/unmasked/seed0/pred_test.csv" ]] && U=(--video-unmasked "$RUNS/video/unmasked/seed0")
-python scripts/eval_activity.py --video "$RUNS"/video/main/seed{0,1,2} --pose "$RUNS"/pose/main/seed{0,1,2} \
+python scripts/eval_activity.py --video "${VS[@]/#/$RUNS/video/main/}" --pose "${PS[@]/#/$RUNS/pose/main/}" \
   "${U[@]}" "${T[@]}" --out "$OUT" --fusion-out "$M/fusion_$TAG.joblib"
 # Release assets for GitHub, fetched by scripts/download_weights.sh
 R=${RELEASE:-$HOME/edgefleet/release}; mkdir -p "$R"
-cp "$M"/{role_yolo11m.pt,view_probe.pt} "$R/"; cp "$M/fusion_$TAG.joblib" "$R/fusion.joblib"
+cp "$M"/{role_detector.pt,view_probe.pt} "$R/"; cp "$M/fusion_$TAG.joblib" "$R/fusion.joblib"
 tar -czf "$R/pose_gru.tar.gz" -C "$M/pose_gru" .; tar -czf "$R/videomae_outcome.tar.gz" -C "$M/videomae_outcome" .
 [[ $TAG == final ]] && python scripts/collect_results.py --data "$DATA" --runs "$RUNS"
 echo "FUSE $TAG DONE"

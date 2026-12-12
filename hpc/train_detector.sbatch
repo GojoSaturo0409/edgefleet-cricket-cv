@@ -15,4 +15,6 @@ source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env
 cd "$REPO"
 CFGS=("model=yolo11m.pt imgsz=1280 batch=6" "model=yolo11l.pt imgsz=1280 batch=4" "model=yolo11m.pt imgsz=960 batch=10")
-python scripts/train_detector.py --config configs/detector.yaml ${CFGS[$SLURM_ARRAY_TASK_ID]} ${EXTRA:-}
+# SOFT=1 (sweep extras): stop after 5 h and never fail the chain; best.pt so far still competes in select_models.py
+${SOFT:+timeout 5h} python scripts/train_detector.py --config configs/detector.yaml ${CFGS[$SLURM_ARRAY_TASK_ID]} ${EXTRA:-} \
+  || { [[ -n ${SOFT:-} ]] && echo "SWEEP TASK $SLURM_ARRAY_TASK_ID stopped early"; }

@@ -30,11 +30,12 @@ STAGES=(
   "posegru|poseseq|train_pose||"
   "video|clipcache|train_video||"
   "detector|persons|train_detector|--array=0|EXTRA=epochs=60"
+  "detsweep|persons|train_detector|--array=1-2|EXTRA=epochs=60;SOFT=1"
   "rolepacks|persons|make_packs||"
   "trackpacks|gate|make_track_packs||"
   "cacheraw|clipcache|cache_clips||EXTRA=mask_scorebug=false"
   "videoraw|cacheraw,video|train_video|--array=0|EXTRA=mask_scorebug=false;TAG=unmasked"
-  "fuse|video,posegru,detector|fuse||TAG=provisional"
+  "fuse|video,posegru,detector,detsweep|fuse||TAG=provisional"
   "infer1|fuse|infer_test||TAG=provisional"
   "demos1|infer1|demos||TAG=provisional"
   "fusefinal|fuse,videoraw|fuse||TAG=final|data/labels/verified/*review_val*.csv data/labels/verified/*review_test*.csv"
@@ -54,7 +55,7 @@ if [[ -n ${MOCK:-} ]]; then   # same chain, tiny data, 1-2 epochs (see hpc/mock.
     videoraw*)  STAGES[$i]="${STAGES[$i]/mask_scorebug=false/mask_scorebug=false epochs=1 accum=1}" ;;
     video*)     STAGES[$i]+="EXTRA=epochs=1 accum=1" ;;
     infer1*|inferfinal*) STAGES[$i]="${STAGES[$i]/infer_test||/infer_test|--array=0|}" ;;   # the one mock test match
-    detector*)  STAGES[$i]="${STAGES[$i]/epochs=60/epochs=1}" ;;
+    det*)       STAGES[$i]="${STAGES[$i]/epochs=60/epochs=1}" ;;
   esac; done
 fi
 
@@ -107,7 +108,12 @@ for row in "${STAGES[@]}"; do
     for g in $need; do compgen -G "$g" >/dev/null || { submit=0; note="waiting for labels: $g"; break; }; done
   fi
   if (( submit && allow )); then
-    if [[ $MODE == --dry-run ]]; then s=active; note="would submit ${d[*]:-}"
+    # QoS medium allows 20 submitted jobs per user; keep 2 free so the tick (hpc/tick.sbatch) can always rebook itself
+    arr=$(grep -oE -- '--array=[0-9]+(-[0-9]+)?' <<<"$args $(grep -m1 '^#SBATCH --array' "hpc/$script.sbatch")" | head -1)
+    arr=${arr#*=}; n=1; [[ $arr == *-* ]] && n=$(( ${arr#*-} - ${arr%-*} + 1 ))
+    used=$(squeue -h -r -u "$USER" -o %j | grep -vc '^cv_tick$')
+    if (( used + n > 18 )); then s=unsubmitted; note="queue full ($used jobs + $n > 18), next tick"
+    elif [[ $MODE == --dry-run ]]; then s=active; note="would submit ${d[*]:-}"
     else
       out=$( IFS=';'; for e in $envs; do export "$e"; done; unset IFS; bash hpc/submit.sh "hpc/$script.sbatch" "${d[@]}" $args 2>&1 )
       id=$(sed -n 's/^Submitted batch job \([0-9]*\).*/\1/p' <<<"$out")

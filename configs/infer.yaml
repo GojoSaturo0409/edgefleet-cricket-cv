@@ -17,7 +17,7 @@ segmentation:
   fpv_min_seconds_between: 8.0  # suppress duplicate deliveries (e.g. replays of the same ball)
 
 detection:
-  weights: yolo11m.pt       # COCO-pretrained (M1); fine-tuned role detector later (weights/role_yolo11m.pt)
+  weights: yolo11m.pt       # COCO-pretrained (M1); fine-tuned role detector later (weights/role_detector.pt)
   role_classes: false       # true when weights predict the 5 role classes directly
   imgsz: 1280
   conf: 0.25
