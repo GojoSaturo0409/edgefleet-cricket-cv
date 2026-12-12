@@ -25,9 +25,9 @@ def main() -> None:
     model = YOLO(resolve_weights(cfg.pop("model")))
     cfg["name"] = str(cfg["name"]).replace(".pt", "")
     model.train(**cfg, exist_ok=True)
-    m = model.val(data=cfg["data"], split="test", imgsz=cfg["imgsz"], batch=cfg["batch"], plots=True,
-                  project=cfg["project"], name=cfg["name"] + "_test", exist_ok=True)
-    print("TEST mAP50", m.box.map50, "mAP50-95", m.box.map, "per-class mAP50-95", list(m.box.maps))
+    m = model.val(data=cfg["data"], split="val", imgsz=cfg["imgsz"], batch=cfg["batch"], plots=True,
+                  project=cfg["project"], name=cfg["name"] + "_val", exist_ok=True)
+    print("VAL mAP50", m.box.map50, "mAP50-95", m.box.map, "per-class mAP50-95", list(m.box.maps))
 
 
 if __name__ == "__main__":

@@ -20,6 +20,7 @@ import argparse
 import copy
 import csv
 import json
+import pickle
 import sys
 from collections import defaultdict
 from pathlib import Path
@@ -64,6 +65,8 @@ def score(pred_xyxy, pred_role, gt_xyxy, gt_role, tp, fp, fn, thr=0.5) -> None:
         for i, j in zip(r, c):
             if iou[i, j] >= thr:
                 mp.add(i); mg.add(j)
+                if gt_role[j] < 0:      # person whose role the annotator could not tell: neither right nor wrong
+                    continue
                 if pred_role[i] == gt_role[j]:
                     tp[gt_role[j]] += 1
                 else:
@@ -72,7 +75,7 @@ def score(pred_xyxy, pred_role, gt_xyxy, gt_role, tp, fp, fn, thr=0.5) -> None:
         if i not in mp:
             fp[pred_role[i]] += 1
     for j in range(len(gt_xyxy)):
-        if j not in mg:
+        if j not in mg and gt_role[j] >= 0:
             fn[gt_role[j]] += 1
 
 
@@ -83,6 +86,9 @@ def main() -> None:
     ap.add_argument("--tag", required=True, help="row label, e.g. coco / finetuned")
     ap.add_argument("--split", default="test")
     ap.add_argument("--context", type=int, default=150, help="max frames of track history on each side")
+    ap.add_argument("--marked", action="store_true", help="development: score on the marked val people in "
+                    "data/labels/role_boxes_ai.csv instead of verified test images (writes role_ablation_val.csv)")
+    ap.add_argument("--dump", type=Path, help="pickle the per-frame detections of every scored shot")
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args()
     cfg = load_config(a.config, a.overrides)
@@ -92,6 +98,13 @@ def main() -> None:
     root = a.data / "persons"
     verified = set((root / "verified.txt").read_text().split()) if (root / "verified.txt").exists() else set()
     gt_frames = defaultdict(list)  # match -> [frame]
+    marks = defaultdict(dict)
+    if a.marked:
+        a.split = "val"
+        for r in csv.DictReader(open(ROOT / "data/labels/role_boxes_ai.csv")):
+            if r["split"] == "val":
+                marks[r["image"]][int(r["box"])] = ROLES.index(r["role"]) if r["role"] in ROLES else -1
+        verified = set(marks)
     for lab in sorted((root / "labels" / a.split).glob("*.txt")):
         if lab.stem not in verified:
             continue
@@ -104,7 +117,7 @@ def main() -> None:
     tp = {m: defaultdict(int) for m in MODES}
     fp = {m: defaultdict(int) for m in MODES}
     fn = {m: defaultdict(int) for m in MODES}
-    n_frames = 0
+    n_frames, dump = 0, []
     for match, frames in gt_frames.items():
         seg = json.loads((a.data / "seg" / f"{match}.json").read_text())
         shot_of = {}
@@ -131,19 +144,28 @@ def main() -> None:
                              "geo_probs": an.geo_probs(frame, dets, s["view"], i)})
                 idx[i] = len(recs) - 1
                 H, W = frame.shape[:2]
+            if a.dump:
+                dump.append({"match": match, "view": s["view"], "hw": (H, W), "recs": recs, "gt": {
+                    idx[f]: (*load_gt(root / "labels" / a.split / f"{match}_{f:07d}.txt", W, H), marks[f"{match}_{f:07d}"])
+                    for f in fs if f in idx}})
             for mode in MODES:
                 rs = copy.deepcopy(recs)
                 refine_shot(rs, mode, cfg.roles.max_umpires)
                 for f in fs:
                     if f not in idx:
                         continue
-                    gx, gr = load_gt(root / "labels" / a.split / f"{match}_{f:07d}.txt", W, H)
+                    name = f"{match}_{f:07d}"
+                    gx, gr = load_gt(root / "labels" / a.split / f"{name}.txt", W, H)
+                    if a.marked:
+                        gr = np.array([marks[name].get(i, -1) for i in range(len(gx))], int)
                     r = rs[idx[f]]
                     score(r["xyxy"], np.asarray(r["role"]), gx, gr, tp[mode], fp[mode], fn[mode])
             n_frames += sum(f in idx for f in fs)
             print(f"{match} shot {sid}: {len(fs)} GT frames ({hi - lo} decoded)", flush=True)
         cap.release()
 
+    if a.dump:
+        a.dump.write_bytes(pickle.dumps(dump))
     out_rows, metrics = [], {"tag": a.tag, "split": a.split, "frames": n_frames, "weights": cfg.detection.weights}
     for mode in MODES:
         per = {}
@@ -161,8 +183,9 @@ def main() -> None:
         print(row)
     ev = ROOT / "eval"
     ev.mkdir(exist_ok=True)
-    (ev / f"role_metrics_{a.tag}.json").write_text(json.dumps(metrics, indent=2))
-    path = ev / "role_ablation.csv"
+    sfx = "_val" if a.marked else ""
+    (ev / f"role_metrics_{a.tag}{sfx}.json").write_text(json.dumps(metrics, indent=2))
+    path = ev / f"role_ablation{sfx}.csv"
     old = [r for r in csv.DictReader(open(path))] if path.exists() else []
     old = [r for r in old if r["detector"] != a.tag]
     with open(path, "w", newline="") as f:
