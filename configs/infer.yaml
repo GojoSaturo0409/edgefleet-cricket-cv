@@ -1,5 +1,6 @@
 # End-to-end inference config (scripts/infer.py). Override any key on the CLI: key.sub=value
 seed: 0
+analysis_cache: null       # file to keep segmentation/tracking/pose results in, for re-scoring or re-rendering
 device: "cuda:0"           # "cpu" works (slowly)
 
 segmentation:
@@ -40,7 +41,7 @@ activity:
   pose_stride: 3
   pose_imgsz: 640
   gesture: rules            # rules | learned (M3)
-  gesture_model: weights/gesture_gru.pt
+  gesture_model: weights/pose_gru   # directory: pose_gru.pt + meta.json
   video_model: null         # path to fine-tuned VideoMAE (M3); null = pose only
   fusion_model: null        # path to fused logistic regression (M4)
   min_signal_conf: 0.35     # below this the delivery is "normal"

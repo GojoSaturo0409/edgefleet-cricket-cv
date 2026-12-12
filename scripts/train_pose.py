@@ -25,6 +25,7 @@ from omegaconf import OmegaConf  # noqa: E402
 from cricketcv import OUTCOMES  # noqa: E402
 from cricketcv.activity.pose_rules import GESTURES, classify_sequence  # noqa: E402
 from cricketcv.activity.outcome import gesture_to_outcome_probs  # noqa: E402
+from cricketcv.activity.pose_model import D_IN, build_model, feats  # noqa: E402
 from cricketcv.config import seed_everything  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -32,32 +33,6 @@ OUT2G = {"normal": "none", "wide": "wide", "leg_bye": "leg_bye", "boundary_four"
 DEFAULTS = dict(seed=0, hidden=128, layers=2, dropout=0.3, epochs=60, pre_epochs=30, lr=2e-3, batch=32,
                 max_len=96, patience=12, aug_noise=0.03,
                 pose_stride=3)  # = extract_pose_sequences --stride = configs/infer.yaml activity.pose_stride
-
-
-def feats(kp: np.ndarray) -> np.ndarray:
-    """(T,17,3) -> (T, 17*3 + 4): xy, conf, + simple angles (wrist heights vs shoulders)."""
-    xy = kp[..., :2]
-    extra = np.stack([xy[:, 9, 1] - xy[:, 5, 1], xy[:, 10, 1] - xy[:, 6, 1],
-                      np.abs(xy[:, 9, 0] - xy[:, 10, 0]), xy[:, 13, 1] - xy[:, 14, 1]], -1)
-    return np.concatenate([kp.reshape(len(kp), -1), extra], -1).astype(np.float32)
-
-
-def build_model(cfg, d_in):
-    import torch.nn as nn
-
-    class Net(nn.Module):
-        def __init__(self):
-            super().__init__()
-            self.inp = nn.Sequential(nn.Linear(d_in, cfg.hidden), nn.ReLU(), nn.Dropout(cfg.dropout))
-            self.gru = nn.GRU(cfg.hidden, cfg.hidden, cfg.layers, batch_first=True, bidirectional=True,
-                              dropout=cfg.dropout)
-            self.head = nn.Linear(2 * cfg.hidden, len(GESTURES))
-
-        def forward(self, x, mask):
-            h, _ = self.gru(self.inp(x))
-            h = h.masked_fill(~mask[..., None], -1e4)
-            return self.head(h.max(1).values)
-    return Net()
 
 
 def pad(batch, max_len):
@@ -160,7 +135,7 @@ def main() -> None:
             fps = json.loads(sp.read_text())["fps"] if sp.exists() else 25.0
             fps_cache[match] = fps / cfg.pose_stride
         return fps_cache[match]
-    d_in = 17 * 3 + 4
+    d_in = D_IN
     model = build_model(cfg, d_in).to(device)
     res = {}
     snow = sorted((a.data / "pose_seq_snow").glob("*.npz"))

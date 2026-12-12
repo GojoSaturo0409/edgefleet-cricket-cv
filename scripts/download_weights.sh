@@ -8,10 +8,10 @@ TAG=${WEIGHTS_TAG:-weights-v1}
 DEST=${1:-weights}
 mkdir -p "$DEST"
 BASE="https://github.com/$REPO/releases/download/$TAG"
-for f in role_yolo11m.pt pose_gru.pt fusion.joblib view_probe.pt videomae_outcome.tar.gz; do
+for f in role_yolo11m.pt pose_gru.tar.gz fusion.joblib view_probe.pt videomae_outcome.tar.gz; do
   if curl -fL --retry 3 -o "$DEST/$f.part" "$BASE/$f"; then mv "$DEST/$f.part" "$DEST/$f"; echo "[ok] $f"
   else rm -f "$DEST/$f.part"; echo "[warn] $f not in release $TAG (pipeline falls back to pretrained/rules)"; fi
 done
-if [[ -f "$DEST/videomae_outcome.tar.gz" ]]; then
-  mkdir -p "$DEST/videomae_outcome" && tar -xzf "$DEST/videomae_outcome.tar.gz" -C "$DEST/videomae_outcome"
-fi
+for d in videomae_outcome pose_gru; do
+  if [[ -f "$DEST/$d.tar.gz" ]]; then mkdir -p "$DEST/$d" && tar -xzf "$DEST/$d.tar.gz" -C "$DEST/$d"; fi
+done

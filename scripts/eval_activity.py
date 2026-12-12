@@ -102,11 +102,18 @@ def main() -> None:
     ap.add_argument("--truth", type=Path, help="label table (build_labels.py); TEST is scored only on its "
                     "label_source=human rows, with those labels")
     a = ap.parse_args()
-    truth = None
+    truth, val_fix = None, {}
     if a.truth:
-        truth = {(r["match_id"], r["delivery_id"]): r["label"] for r in csv.DictReader(open(a.truth))
+        T = list(csv.DictReader(open(a.truth)))
+        truth = {(r["match_id"], r["delivery_id"]): r["label"] for r in T
                  if r["split"] == "test" and r["label_source"] == "human" and r["label"] in OUTCOMES}
-        print(f"human-verified test windows: {len(truth)}")
+        hv = {(r["match_id"], r["delivery_id"]): r["label"] for r in T
+              if r["split"] == "val" and r["label_source"] == "human"}
+        val_fix = {k: v for k, v in hv.items() if v in OUTCOMES}
+        kept = {(r["match_id"], r["delivery_id"]) for r in T if r["split"] == "val"}
+        print(f"human-verified windows: test {len(truth)}, val {len(hv)}")
+        if not truth:
+            sys.exit("no human-verified test windows in --truth")
     from sklearn.linear_model import LogisticRegression
 
     a.out.mkdir(parents=True, exist_ok=True)
@@ -121,7 +128,10 @@ def main() -> None:
         keys = {s: sorted(set.intersection(*[set(d[s]) for d in (V, P) if d])) for s in ("val", "test")}
         if truth is not None:
             keys["test"] = [kk for kk in keys["test"] if kk in truth]
+            # drop val windows a reviewer rejected (absent from the table) or moved out of the 5 classes
+            keys["val"] = [kk for kk in keys["val"] if kk in kept and (kk not in hv or kk in val_fix)]
         lab = {s: [(V or P)[s][kk][0] for kk in keys[s]] for s in keys}
+        lab["val"] = [val_fix.get(kk, l) for kk, l in zip(keys["val"], lab["val"])]
         if truth is not None:
             lab["test"] = [truth[kk] for kk in keys["test"]]
         variants = {}
@@ -171,7 +181,8 @@ def main() -> None:
         w.writerows(rows)
     if final:
         name, m = final
-        (a.out / "activity_metrics.json").write_text(json.dumps({"model": name, "split": "test", **m}, indent=2))
+        (a.out / "activity_metrics.json").write_text(json.dumps({"model": name, "split": "test",
+             "test_labels": "human-verified" if truth is not None else "PROVISIONAL: weak labels, do not report", **m}, indent=2))
         plot_cm(m["confusion"], OUTCOMES, a.out / "confusion_5class.png", f"{name} — test (5-class)")
         plot_cm(m["three_class"]["confusion"], THREE, a.out / "confusion_3class.png", f"{name} — test (3-class)")
     for r in rows:

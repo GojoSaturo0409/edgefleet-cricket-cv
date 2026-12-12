@@ -8,7 +8,9 @@ Three passes over the video:
 """
 from __future__ import annotations
 
+import hashlib
 import json
+import pickle
 import time
 from collections import Counter
 from pathlib import Path
@@ -173,7 +175,7 @@ def analyse(video: str, cfg, info, shots, wins) -> tuple[list, dict, dict]:
         recs[i] = rec
         shot_buf.append(rec)
         did = int(frame_win[i])
-        if did >= 0 and i >= fpv_end[did] and view != "fpv" and (i - fpv_end[did]) % cfg.activity.pose_stride == 0:
+        if did >= 0 and i >= fpv_end[did] and (i - fpv_end[did]) % cfg.activity.pose_stride == 0:
             pose_seq[did].append(an.umpire_pose(frame))
             pose_frames[did].append(i)
         det_time += time.time() - ts
@@ -193,6 +195,11 @@ def classify_windows(cfg, info, wins, pose) -> list[dict]:
         from cricketcv.activity.video_model import VideoOutcomeModel
 
         video_model = VideoOutcomeModel(cfg.activity.video_model, cfg.device)
+    gesture = None
+    if cfg.activity.gesture == "learned":
+        from cricketcv.activity.pose_model import PoseGestureModel
+
+        gesture = PoseGestureModel(cfg.activity.gesture_model, cfg.device)
     fusion = None
     if cfg.activity.fusion_model:
         import joblib
@@ -203,6 +210,8 @@ def classify_windows(cfg, info, wins, pose) -> list[dict]:
         seq = pose["seq"][w.delivery_id]
         eff_fps = info.fps / cfg.activity.pose_stride
         gp, sig_idx = classify_sequence(seq, eff_fps)
+        if gesture is not None:  # the rules still locate the signal frame for the banner
+            gp = gesture(seq)
         pose_p = gesture_to_outcome_probs(gp)
         video_p = video_model.predict(info.path, w.start, w.end, w.fpv_end) if video_model else None
         outcome, conf, p = combine(pose_p, video_p, fusion, cfg.activity.min_signal_conf)
@@ -274,13 +283,39 @@ def export(video: str, out_dir: Path, cfg, info, shots, wins, recs, deliveries, 
         writer.close(audio_src=video if cfg.render.keep_audio else None)
 
 
+def analysis_key(video: str, cfg) -> str:
+    """Identifies everything passes 1 and 2 depend on: video, code-relevant config and the weight files' contents."""
+    from omegaconf import OmegaConf
+
+    c = OmegaConf.to_container(cfg, resolve=True)
+    act = {k: c["activity"][k] for k in ("pose_weights", "pose_stride", "pose_imgsz")}
+    h = hashlib.md5(json.dumps([Path(video).name, Path(video).stat().st_size, c["segmentation"], c["detection"],
+                                c["tracking"], c["roles"], act], sort_keys=True).encode())
+    for w in (c["detection"]["weights"], c["segmentation"]["view_probe_weights"]):
+        if Path(w).is_file():
+            h.update(Path(w).read_bytes())
+    return h.hexdigest()
+
+
 def run(video: str | Path, out_dir: str | Path, cfg) -> dict:
     video, out_dir = str(video), Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     info = probe(video)
     _log(f"{video}: {info.width}x{info.height} @ {info.fps:.2f} fps, {info.n_frames} frames")
-    shots, wins, s1 = segment(video, cfg, info)
-    recs, pose, s2 = analyse(video, cfg, info, shots, wins)
+    cache = Path(cfg.analysis_cache) if cfg.get("analysis_cache") else None
+    key = analysis_key(video, cfg) if cache else None
+    saved = pickle.loads(cache.read_bytes()) if cache and cache.exists() else None
+    if saved and saved["key"] == key:
+        _log(f"passes 1 and 2 reused from {cache}")
+        shots, wins, s1, recs, pose, s2 = saved["data"]
+    else:
+        shots, wins, s1 = segment(video, cfg, info)
+        recs, pose, s2 = analyse(video, cfg, info, shots, wins)
+        if cache:
+            cache.parent.mkdir(parents=True, exist_ok=True)
+            tmp = cache.with_suffix(".tmp")
+            tmp.write_bytes(pickle.dumps({"key": key, "data": (shots, wins, s1, recs, pose, s2)}))
+            tmp.replace(cache)
     deliveries = classify_windows(cfg, info, wins, pose)
     t3 = time.time()
     export(video, out_dir, cfg, info, shots, wins, recs, deliveries, s2["analysis_fps"])
