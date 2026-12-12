@@ -215,8 +215,12 @@ def main() -> None:
         jobs = [(s, i, range(cfg.train_jitter_clips + 1) if s == "train" else [0]) for s in by
                 for i in range(len(by[s]))]
         t0 = time.time()
-        with Pool(cfg.workers) as pool:
-            for k, _ in enumerate(pool.imap_unordered(_cache_one, jobs, chunksize=16)):  # neighbours: same match
+        with Pool(cfg.workers, maxtasksperchild=4) as pool:  # recycled workers return decord's memory
+            it = pool.imap_unordered(_cache_one, jobs, chunksize=16)  # neighbours: same match
+            for k in range(len(jobs)):
+                # Pool waits forever for a worker the OOM killer took: the timeout turns that into a failed job
+                # (retried by the autopilot; finished clips are kept)
+                it.next(timeout=1200)
                 if k % 100 == 0:
                     print(f"cached {k}/{len(jobs)} ({time.time() - t0:.0f}s)", flush=True)
         print(f"cache done: {len(jobs)} windows in {time.time() - t0:.0f}s", flush=True)

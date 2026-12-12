@@ -5,7 +5,7 @@
 #SBATCH --qos=medium
 #SBATCH --exclude=gnode[001-012,016-017,020-023,025-038,040-044]
 #SBATCH --cpus-per-task=8
-#SBATCH --mem-per-cpu=3000
+#SBATCH --mem-per-cpu=6000
 #SBATCH --time=08:00:00
 # CPU pre-pass: decode every VideoMAE clip variant (score bug masked) into $DATA/clip_cache once, so the 3 seed
 # jobs only read .npy files. EXTRA='mask_scorebug=false' builds the unmasked cache for the leakage ablation.

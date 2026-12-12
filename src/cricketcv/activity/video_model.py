@@ -33,7 +33,10 @@ def sample_indices(start: int, fpv_end: int, end: int, n_fpv: int = 6, n_follow:
     return np.concatenate([seg(start, fpv_end, n_fpv), seg(fpv_end, end, n_follow)])
 
 
-_READER: tuple = (None, None)  # last opened (path, decord reader): opening indexes the whole file, seconds on a full match
+# last opened (path, decord reader, calls): opening indexes the whole file, seconds on a full match. decord's memory grows
+# with every seek, so the reader is reopened after READER_CALLS reads.
+_READER: tuple = (None, None, 0)
+READER_CALLS = 40
 
 
 def read_frames(video: str | Path, idx: np.ndarray) -> np.ndarray:
@@ -42,10 +45,11 @@ def read_frames(video: str | Path, idx: np.ndarray) -> np.ndarray:
     try:
         import decord
 
-        if _READER[0] != str(video):
-            _READER = (None, None)
-            _READER = (str(video), decord.VideoReader(str(video), num_threads=2))
+        if _READER[0] != str(video) or _READER[2] >= READER_CALLS:
+            _READER = (None, None, 0)
+            _READER = (str(video), decord.VideoReader(str(video), num_threads=2), 0)
         vr = _READER[1]
+        _READER = (*_READER[:2], _READER[2] + 1)
         idx = np.clip(idx, 0, len(vr) - 1)
         frames = vr.get_batch(list(idx)).asnumpy()  # RGB
     except Exception:

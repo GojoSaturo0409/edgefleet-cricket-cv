@@ -34,7 +34,7 @@ STAGES=(
   "rolepacks|persons|make_packs||"
   "trackpacks|gate|make_track_packs||"
   "cacheraw|clipcache|cache_clips||EXTRA=mask_scorebug=false"
-  "videoraw|cacheraw,video|train_video|--array=0|EXTRA=mask_scorebug=false;TAG=unmasked"
+  "videoraw|cacheraw|train_video|--array=0|EXTRA=mask_scorebug=false;TAG=unmasked"
   "fuse|video,posegru,detector,detsweep|fuse||TAG=provisional"
   "infer1|fuse|infer_test||TAG=provisional"
   "demos1|infer1|demos||TAG=provisional"
