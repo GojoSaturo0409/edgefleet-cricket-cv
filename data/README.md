@@ -49,6 +49,9 @@ Section 4 says exactly where.
 | rokmr/cricket-shot (HF) | – | Apache-2.0 | considered, not used: shot types, not outcomes |
 | Roboflow Cricket Umpire Action Detection | – | per its Universe page (needs an API key) | considered, not used |
 | SNWOLF (Nandyal et al., 2022) | – | no public download found | considered, not used |
+| Umpire signal images (Kaur, 2025, JISEM) | – | no public download found | considered, not used: 11,900 images, includes leg bye |
+| Umpire gestures (Varghese & Sebastian, 2026, Zenodo 19591064) | – | paper only | considered, not used: includes leg bye |
+| Umpire-Action-Detection (GitHub, pragadheeshadhi) | – | no licence | considered, not used: body points for leg-bye signals, not from broadcasts |
 | CricBench (HF) | – | Apache-2.0 | considered, not used: one match, 6 leg byes, 3 of them verified |
 | Cricket_Delivery_Videos (HF) | – | Apache-2.0 | considered, not used: no leg-bye or wide labels |
 

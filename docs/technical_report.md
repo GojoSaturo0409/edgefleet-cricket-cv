@@ -354,8 +354,11 @@ delivery-segmentation recall and precision on test matches (§5.1).
 
 ### 3.6 Considered, not used
 
-- **SNWOLF** (Nandyal et al., 2022). It is the only umpire-gesture set with leg-bye and four signals, but we could
-  not find a public download. Leg-bye and four signals are learned from our own windows instead.
+- **Umpire-gesture sets with a leg-bye class.** We found three papers and no public download for any of them: SNWOLF (Nandyal et al.,
+  2022; 1,040 images), Kaur (2025, JISEM; 11,900 images) and Varghese & Sebastian (2026, Zenodo 19591064). All report accuracy above 95% at naming a
+  signal that is already in the picture. That is a different task from ours: in our separate leg-bye test the signal is visible for only 29 of 55 balls.
+- **Umpire-Action-Detection** (GitHub, pragadheeshadhi) has body points for leg-bye signals, but no licence and no broadcast footage.
+  Leg-bye and four signals are learned from our own windows instead.
 - **TransNetV2** shot detection. It was planned, but histogram cuts plus an FPV-start rule (§4.1) were kept;
   see §9.
 - **FPV Shot Detection** (Abbas et al.), the **Roboflow umpire-action set** and **`rokmr/cricket-shot`**. The download
