@@ -150,3 +150,5 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
 - Added 19:25, before any score on the CPL matches: one more candidate, the second look by the mean of the `r2x` and `r7` models (six models). It had the best val score
   among simple pairs, and more leg byes are needed to tell whether that was luck. Focal loss was also suggested; not run, because class-balanced sampling already
   addresses the same imbalance and there is no time for three more seeds.
+- 19:47, still before any score on the CPL matches: round `r9` is dropped. Ten of its eleven new matches are one-day games whose videos were still downloading, so they could
+  not be labelled and trained on before the stop. One CPL video failed to download as well: 20 matches are left for `val2`.
