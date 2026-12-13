@@ -50,6 +50,7 @@ def read_labels(paths: list[str]) -> list[dict]:
                 continue  # wicket / no_ball / not_delivery / unlabeled are excluded from the 5-class task
             r["label"] = lab
             r["split"] = split[r["match_id"]].replace("val2", "val")   # the second validation set is labelled in files of its own
+            r["split"] = r.get("use_as") or r["split"]   # cross-fitting (crossfit_labels.py): half of val2 trains, the other half scores
             rows.append(r)
     return rows
 

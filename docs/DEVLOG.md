@@ -169,3 +169,10 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
 - **21:25, test scored with the new system.** The first run covered only 328 of the 407 balls: the script that cuts the shifted clips skipped balls whose label was added later by the
   person who checked them. The 79 clips were added and the same system was scored again on all 406: **macro-F1 0.775, accuracy 0.887** (old version: 0.741, 0.892). Leg bye: 3 of 8 found
   with 6 false alarms (old: 1 of 8 with 2).
+- **21:46, separate leg-bye test with the new system:** 25 of 55 leg byes found (45%, before 16), still no false alarm on the 55 singles. The idea of shifted clips came from this test, so this number is flattering.
+- **21:48, why are the others missed?** Picture strips of about 30 of the missed validation leg byes, up to 26 s after the ball: the umpire's signal can be seen in about 6. In the rest the broadcast
+  shows players or the crowd. One signal starts where the 12 s clip ends. The strongest false alarms were checked too: they are real singles (the batter's own score goes up), so the labels are not to blame.
+- **21:55, last round, rule written before any of its scores.** Round `r12`: the `r7` models trained on for 5 epochs with the leg byes of half of the CPL matches added (about 28 more, with other balls of the
+  same matches, among them the normals `r7` finds most like a leg bye). Two halves, split by match; each half is scored only by models that never saw it. Also allowed: the second look may correct a *four*
+  as well as a *normal*, with the same threshold. Both are compared with the shipped system on the same 4,580 balls under the same rule (95% interval of the gain above zero, no class loses more than 0.02).
+  Whatever is not ready and passed by 23:00 does not ship.
