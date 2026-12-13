@@ -1,100 +1,114 @@
 {
-  "video": "wi_pak_t20i_2025.mp4",
-  "fps": 25.0,
-  "n_frames": 306444,
+  "video": "engw_nzw_t20i.mp4",
+  "fps": 29.97002997002997,
+  "n_frames": 290333,
   "width": 1280,
   "height": 720,
   "runtime": {
-    "pass1_s": 407.3017768859863,
-    "frames": 306444,
-    "shots": 1752,
-    "deliveries": 303,
+    "pass1_s": 361.91123962402344,
+    "frames": 290333,
+    "shots": 1081,
+    "deliveries": 285,
     "views": {
-      "closeup": 811,
-      "fpv": 356,
-      "wide_field": 355,
-      "graphics": 196,
-      "replay": 34
+      "fpv": 347,
+      "closeup": 536,
+      "wide_field": 141,
+      "graphics": 50,
+      "replay": 7
     },
-    "pass2_s": 5146.754030942917,
-    "frames_analysed": 81115,
-    "analysis_fps": 16.776381089471073,
-    "pass3_s": 1594.4542262554169
+    "pass2_s": 5324.186604499817,
+    "frames_analysed": 88096,
+    "analysis_fps": 17.549451509367373,
+    "pass3_s": 1909.6798675060272
   },
   "shots": [
     {
-      "shot_id": 55,
-      "start": 9800,
-      "end": 10116,
-      "view": "graphics",
-      "view_conf": 0.59375
+      "shot_id": 879,
+      "start": 234238,
+      "end": 234962,
+      "view": "closeup",
+      "view_conf": 0.9586206896551724
     },
     {
-      "shot_id": 56,
-      "start": 10116,
-      "end": 10379,
+      "shot_id": 880,
+      "start": 234962,
+      "end": 235069,
       "view": "fpv",
-      "view_conf": 0.9
+      "view_conf": 1.0
     },
     {
-      "shot_id": 57,
-      "start": 10379,
-      "end": 10415,
+      "shot_id": 881,
+      "start": 235069,
+      "end": 235244,
+      "view": "wide_field",
+      "view_conf": 1.0
+    },
+    {
+      "shot_id": 882,
+      "start": 235244,
+      "end": 235325,
       "view": "closeup",
       "view_conf": 1.0
     },
     {
-      "shot_id": 58,
-      "start": 10415,
-      "end": 10755,
-      "view": "replay",
-      "view_conf": 0.6029411764705882
+      "shot_id": 883,
+      "start": 235325,
+      "end": 235433,
+      "view": "closeup",
+      "view_conf": 1.0
+    },
+    {
+      "shot_id": 884,
+      "start": 235433,
+      "end": 235820,
+      "view": "wide_field",
+      "view_conf": 0.6493506493506493
     }
   ],
   "deliveries": [
     {
-      "delivery_id": 12,
-      "start_frame": 10116,
-      "end_frame": 10416,
-      "start_s": 404.64,
-      "end_s": 416.64,
-      "fpv_shot_id": 56,
+      "delivery_id": 235,
+      "start_frame": 234962,
+      "end_frame": 235322,
+      "start_s": 7839.899,
+      "end_s": 7851.911,
+      "fpv_shot_id": 880,
       "outcome": "boundary_four",
-      "outcome_conf": 0.9888,
+      "outcome_conf": 0.9923,
       "boundary": true,
       "probs": {
-        "normal": 0.0018,
-        "wide": 0.0027,
-        "leg_bye": 0.004,
-        "boundary_four": 0.9888,
-        "boundary_six": 0.0026
+        "normal": 0.0034,
+        "wide": 0.0012,
+        "leg_bye": 0.0018,
+        "boundary_four": 0.9923,
+        "boundary_six": 0.0014
       },
       "stream_probs": {
         "video": {
-          "normal": 0.0022,
-          "wide": 0.0037,
-          "leg_bye": 0.0051,
-          "boundary_four": 0.9854,
-          "boundary_six": 0.0036
+          "normal": 0.0075,
+          "wide": 0.0082,
+          "leg_bye": 0.0077,
+          "boundary_four": 0.972,
+          "boundary_six": 0.0047
         },
         "pose": {
-          "normal": 0.061,
-          "wide": 0.0296,
-          "leg_bye": 0.0612,
-          "boundary_four": 0.8203,
-          "boundary_six": 0.028
+          "normal": 0.1442,
+          "wide": 0.014,
+          "leg_bye": 0.0377,
+          "boundary_four": 0.7437,
+          "boundary_six": 0.0604
         }
       },
       "gesture_probs": {
-        "none": 0.0609,
-        "wide": 0.0296,
-        "leg_bye": 0.0612,
-        "four": 0.8203,
-        "six": 0.028,
+        "none": 0.1442,
+        "wide": 0.014,
+        "leg_bye": 0.0377,
+        "four": 0.7437,
+        "six": 0.0604,
         "out": 0.0,
         "no_ball": 0.0
       },
-      "umpire_signal_frame": 10316
+      "umpire_signal_frame": 235069
     }
   ]
 }

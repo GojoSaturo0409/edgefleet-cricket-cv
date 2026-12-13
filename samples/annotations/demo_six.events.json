@@ -1,107 +1,121 @@
 {
-  "video": "eng_pak_t20i.mp4",
-  "fps": 29.97002997002997,
-  "n_frames": 337315,
+  "video": "mlc26_wf_miny.mp4",
+  "fps": 60.0,
+  "n_frames": 807300,
   "width": 1280,
   "height": 720,
   "runtime": {
-    "pass1_s": 417.564817905426,
-    "frames": 337315,
-    "shots": 1303,
-    "deliveries": 275,
+    "pass1_s": 1050.8555800914764,
+    "frames": 807300,
+    "shots": 1866,
+    "deliveries": 283,
     "views": {
-      "fpv": 376,
-      "wide_field": 213,
-      "closeup": 615,
-      "graphics": 93,
-      "replay": 6
+      "closeup": 919,
+      "graphics": 341,
+      "wide_field": 290,
+      "fpv": 311,
+      "replay": 5
     },
-    "pass2_s": 4829.920467376709,
-    "frames_analysed": 76885,
-    "analysis_fps": 17.04650671599996,
-    "pass3_s": 1814.2831103801727
+    "pass2_s": 11912.410588741302,
+    "frames_analysed": 191724,
+    "analysis_fps": 17.27249925373665,
+    "pass3_s": 3769.344288110733
   },
   "shots": [
     {
-      "shot_id": 611,
-      "start": 157099,
-      "end": 157750,
+      "shot_id": 816,
+      "start": 362969,
+      "end": 363255,
       "view": "wide_field",
-      "view_conf": 0.5153846153846153
+      "view_conf": 1.0
     },
     {
-      "shot_id": 612,
-      "start": 157750,
-      "end": 157828,
+      "shot_id": 817,
+      "start": 363255,
+      "end": 363477,
       "view": "fpv",
-      "view_conf": 0.8333333333333334
+      "view_conf": 1.0
     },
     {
-      "shot_id": 613,
-      "start": 157828,
-      "end": 158036,
+      "shot_id": 818,
+      "start": 363477,
+      "end": 363723,
       "view": "graphics",
-      "view_conf": 0.8095238095238095
+      "view_conf": 0.5714285714285714
     },
     {
-      "shot_id": 614,
-      "start": 158036,
-      "end": 158083,
+      "shot_id": 819,
+      "start": 363723,
+      "end": 363836,
       "view": "closeup",
       "view_conf": 1.0
     },
     {
-      "shot_id": 615,
-      "start": 158083,
-      "end": 159206,
-      "view": "graphics",
-      "view_conf": 0.48444444444444446
+      "shot_id": 820,
+      "start": 363836,
+      "end": 363974,
+      "view": "closeup",
+      "view_conf": 1.0
+    },
+    {
+      "shot_id": 821,
+      "start": 363974,
+      "end": 364067,
+      "view": "closeup",
+      "view_conf": 1.0
+    },
+    {
+      "shot_id": 822,
+      "start": 364067,
+      "end": 364237,
+      "view": "closeup",
+      "view_conf": 1.0
     }
   ],
   "deliveries": [
     {
-      "delivery_id": 134,
-      "start_frame": 157750,
-      "end_frame": 158110,
-      "start_s": 5263.592,
-      "end_s": 5275.604,
-      "fpv_shot_id": 612,
+      "delivery_id": 132,
+      "start_frame": 363255,
+      "end_frame": 363975,
+      "start_s": 6054.25,
+      "end_s": 6066.25,
+      "fpv_shot_id": 817,
       "outcome": "boundary_six",
-      "outcome_conf": 0.9707,
+      "outcome_conf": 0.9927,
       "boundary": true,
       "probs": {
-        "normal": 0.0095,
-        "wide": 0.0075,
-        "leg_bye": 0.0063,
-        "boundary_four": 0.0059,
-        "boundary_six": 0.9707
+        "normal": 0.0015,
+        "wide": 0.0009,
+        "leg_bye": 0.0016,
+        "boundary_four": 0.0033,
+        "boundary_six": 0.9927
       },
       "stream_probs": {
         "video": {
-          "normal": 0.015,
-          "wide": 0.0101,
-          "leg_bye": 0.0084,
-          "boundary_four": 0.0066,
-          "boundary_six": 0.9598
+          "normal": 0.0059,
+          "wide": 0.0073,
+          "leg_bye": 0.0087,
+          "boundary_four": 0.0071,
+          "boundary_six": 0.971
         },
         "pose": {
-          "normal": 0.0064,
-          "wide": 0.0315,
-          "leg_bye": 0.0343,
-          "boundary_four": 0.1882,
-          "boundary_six": 0.7395
+          "normal": 0.0477,
+          "wide": 0.0118,
+          "leg_bye": 0.0237,
+          "boundary_four": 0.1491,
+          "boundary_six": 0.7677
         }
       },
       "gesture_probs": {
-        "none": 0.0063,
-        "wide": 0.0315,
-        "leg_bye": 0.0343,
-        "four": 0.1882,
-        "six": 0.7395,
-        "out": 0.0001,
-        "no_ball": 0.0001
+        "none": 0.0477,
+        "wide": 0.0118,
+        "leg_bye": 0.0237,
+        "four": 0.1491,
+        "six": 0.7677,
+        "out": 0.0,
+        "no_ball": 0.0
       },
-      "umpire_signal_frame": 158095
+      "umpire_signal_frame": null
     }
   ]
 }

@@ -1,15 +1,15 @@
 {
   "demo_wide": {
-    "match": "eng_pak_t20i",
+    "match": "nz_sl_t20i3_2023",
     "split": "test",
-    "delivery_id": 39,
-    "start_s": 1535.77,
-    "end_s": 1553.78,
+    "delivery_id": 135,
+    "start_s": 5726.3,
+    "end_s": 5744.3,
     "predicted": "wide",
-    "conf": 0.9801,
+    "conf": 0.9979,
     "verified_label": "wide",
     "scorecard_label": "wide",
-    "size_mb": 4.0
+    "size_mb": 3.5
   },
   "demo_legbye": {
     "match": "lb_1373583",
@@ -25,28 +25,28 @@
     "size_mb": 2.9
   },
   "demo_four": {
-    "match": "wi_pak_t20i_2025",
+    "match": "engw_nzw_t20i",
     "split": "test",
-    "delivery_id": 12,
-    "start_s": 402.64,
-    "end_s": 420.64,
+    "delivery_id": 235,
+    "start_s": 7837.9,
+    "end_s": 7855.91,
     "predicted": "boundary_four",
-    "conf": 0.9888,
+    "conf": 0.9923,
     "verified_label": "boundary_four",
     "scorecard_label": "boundary_four",
-    "size_mb": 3.6
+    "size_mb": 4.0
   },
   "demo_six": {
-    "match": "eng_pak_t20i",
+    "match": "mlc26_wf_miny",
     "split": "test",
-    "delivery_id": 134,
-    "start_s": 5261.59,
-    "end_s": 5279.6,
+    "delivery_id": 132,
+    "start_s": 6052.25,
+    "end_s": 6070.25,
     "predicted": "boundary_six",
-    "conf": 0.9707,
+    "conf": 0.9927,
     "verified_label": "boundary_six",
-    "scorecard_label": "boundary_six",
-    "size_mb": 7.1
+    "scorecard_label": null,
+    "size_mb": 5.8
   },
   "demo_full_over": {
     "match": "eng_pak_t20i",
@@ -57,32 +57,32 @@
       [
         153,
         "boundary_four",
-        0.8273
+        0.8153
       ],
       [
         154,
         "normal",
-        0.9659
+        0.9166
       ],
       [
         155,
         "normal",
-        0.8135
+        0.9495
       ],
       [
         156,
-        "boundary_four",
-        0.5719
+        "normal",
+        0.8772
       ],
       [
         157,
         "boundary_four",
-        0.5169
+        0.6596
       ],
       [
         158,
         "boundary_four",
-        0.9597
+        0.9202
       ]
     ],
     "size_mb": 21.5

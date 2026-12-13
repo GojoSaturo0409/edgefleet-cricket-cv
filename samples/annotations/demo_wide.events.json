@@ -1,107 +1,107 @@
 {
-  "video": "eng_pak_t20i.mp4",
-  "fps": 29.97002997002997,
-  "n_frames": 337315,
+  "video": "nz_sl_t20i3_2023.mp4",
+  "fps": 50.0,
+  "n_frames": 672081,
   "width": 1280,
   "height": 720,
   "runtime": {
-    "pass1_s": 417.564817905426,
-    "frames": 337315,
-    "shots": 1303,
-    "deliveries": 275,
+    "pass1_s": 836.2983901500702,
+    "frames": 672081,
+    "shots": 1446,
+    "deliveries": 291,
     "views": {
-      "fpv": 376,
-      "wide_field": 213,
-      "closeup": 615,
-      "graphics": 93,
-      "replay": 6
+      "graphics": 92,
+      "closeup": 625,
+      "wide_field": 397,
+      "fpv": 323,
+      "replay": 9
     },
-    "pass2_s": 4829.920467376709,
-    "frames_analysed": 76885,
-    "analysis_fps": 17.04650671599996,
-    "pass3_s": 1814.2831103801727
+    "pass2_s": 10753.546738862991,
+    "frames_analysed": 165940,
+    "analysis_fps": 16.373086914976138,
+    "pass3_s": 3170.330590724945
   },
   "shots": [
     {
-      "shot_id": 169,
-      "start": 45810,
-      "end": 46087,
-      "view": "closeup",
-      "view_conf": 1.0
+      "shot_id": 624,
+      "start": 285951,
+      "end": 286415,
+      "view": "wide_field",
+      "view_conf": 0.6739130434782609
     },
     {
-      "shot_id": 170,
-      "start": 46087,
-      "end": 46207,
+      "shot_id": 625,
+      "start": 286415,
+      "end": 286589,
       "view": "fpv",
-      "view_conf": 0.6666666666666666
-    },
-    {
-      "shot_id": 171,
-      "start": 46207,
-      "end": 46249,
-      "view": "closeup",
       "view_conf": 1.0
     },
     {
-      "shot_id": 172,
-      "start": 46249,
-      "end": 46316,
+      "shot_id": 626,
+      "start": 286589,
+      "end": 286729,
       "view": "closeup",
+      "view_conf": 0.9642857142857143
+    },
+    {
+      "shot_id": 627,
+      "start": 286729,
+      "end": 287043,
+      "view": "wide_field",
       "view_conf": 1.0
     },
     {
-      "shot_id": 173,
-      "start": 46316,
-      "end": 46700,
+      "shot_id": 628,
+      "start": 287043,
+      "end": 287637,
       "view": "closeup",
-      "view_conf": 0.5657894736842105
+      "view_conf": 1.0
     }
   ],
   "deliveries": [
     {
-      "delivery_id": 39,
-      "start_frame": 46087,
-      "end_frame": 46447,
-      "start_s": 1537.77,
-      "end_s": 1549.782,
-      "fpv_shot_id": 170,
+      "delivery_id": 135,
+      "start_frame": 286415,
+      "end_frame": 287015,
+      "start_s": 5728.3,
+      "end_s": 5740.3,
+      "fpv_shot_id": 625,
       "outcome": "wide",
-      "outcome_conf": 0.9801,
+      "outcome_conf": 0.9979,
       "boundary": false,
       "probs": {
-        "normal": 0.004,
-        "wide": 0.9801,
-        "leg_bye": 0.0071,
-        "boundary_four": 0.0048,
-        "boundary_six": 0.0039
+        "normal": 0.0004,
+        "wide": 0.9979,
+        "leg_bye": 0.0007,
+        "boundary_four": 0.0006,
+        "boundary_six": 0.0004
       },
       "stream_probs": {
         "video": {
-          "normal": 0.0077,
-          "wide": 0.9683,
-          "leg_bye": 0.0107,
-          "boundary_four": 0.0078,
-          "boundary_six": 0.0055
+          "normal": 0.0074,
+          "wide": 0.9721,
+          "leg_bye": 0.0073,
+          "boundary_four": 0.0068,
+          "boundary_six": 0.0064
         },
         "pose": {
-          "normal": 0.001,
-          "wide": 0.9583,
-          "leg_bye": 0.0141,
-          "boundary_four": 0.0061,
-          "boundary_six": 0.0206
+          "normal": 0.0026,
+          "wide": 0.9791,
+          "leg_bye": 0.0086,
+          "boundary_four": 0.0063,
+          "boundary_six": 0.0035
         }
       },
       "gesture_probs": {
-        "none": 0.0009,
-        "wide": 0.9583,
-        "leg_bye": 0.0141,
-        "four": 0.0061,
-        "six": 0.0206,
+        "none": 0.0025,
+        "wide": 0.9791,
+        "leg_bye": 0.0086,
+        "four": 0.0063,
+        "six": 0.0035,
         "out": 0.0,
         "no_ball": 0.0001
       },
-      "umpire_signal_frame": 46213
+      "umpire_signal_frame": 286589
     }
   ]
 }
