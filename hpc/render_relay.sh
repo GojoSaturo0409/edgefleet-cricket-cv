@@ -12,7 +12,7 @@ while (( $(date +%s) < END )); do
       { mkdir -p $R/models; cp $D/role_detector.pt $R/models/; chmod -R a+rX $D $R/models;   # selected.env names this path
         last=$id; echo "SHIPPED $id $(date +%T)"; }
   fi
-  for d in $(for u in $RENDER_USERS; do ls -d /scratch/$u/edgefleet_cricket/out/[0-9]*/*/ 2>/dev/null; done); do
+  for d in $(for u in $RENDER_USERS; do ls -d /scratch/$u/edgefleet_cricket/out/*/*/ 2>/dev/null; done); do
     m=$(basename $d); t=/tmp/relay_${SLURM_JOB_ID}_$(md5sum <<<"$d" | cut -c1-12)
     [[ -f $d/.claim && ! -f $t.c ]] && rsync -a -e "$S" $d/.claim $N:$Q/claim_$m && touch $t.c && echo "started $m $(date +%T)"
     [[ -f $d/.key && ! -f $t.k ]] && $S $N "rm -rf $Q/.in_$m" && rsync -a --exclude .claim -e "$S" $d $N:$Q/.in_$m/ &&
