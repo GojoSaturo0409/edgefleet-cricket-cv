@@ -478,10 +478,11 @@ def run(video: str | Path, out_dir: str | Path, cfg) -> dict:
     if cfg.get("analysis_only"):
         _log(f"analysis only: {cache}")
         return {}
+    t2 = time.time()
     deliveries = classify_windows(cfg, info, wins, pose)
     t3 = time.time()
     export(video, out_dir, cfg, info, shots, wins, recs, deliveries, s2["analysis_fps"])
-    s3 = {"pass3_s": time.time() - t3}
+    s3 = {"outcomes_s": t3 - t2, "pass3_s": time.time() - t3}
     from omegaconf import OmegaConf
 
     events = {"video": Path(video).name, "fps": info.fps, "n_frames": len(recs), "width": info.width,

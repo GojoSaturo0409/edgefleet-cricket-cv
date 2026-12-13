@@ -62,7 +62,7 @@ def main() -> None:
         e = json.loads(p.read_text())
         r = e["runtime"]
         sec = e["n_frames"] / e["fps"]
-        tot = r["pass1_s"] + r["pass2_s"] + r["pass3_s"]
+        tot = r["pass1_s"] + r["pass2_s"] + r.get("outcomes_s", 0) + r["pass3_s"]
         run[p.parent.name] = {"video_min": round(sec / 60, 1), "segmentation_fps": round(e["n_frames"] / r["pass1_s"], 1),
                               "analysis_fps": round(r["analysis_fps"], 1), "export_fps": round(e["n_frames"] / r["pass3_s"], 1),
                               "total_min": round(tot / 60, 1), "x_realtime": round(sec / tot, 2)}
