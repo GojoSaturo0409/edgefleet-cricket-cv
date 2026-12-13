@@ -147,3 +147,6 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
 - **Written commentary, side experiment** (`scripts/experiments/commentary_text.py`): 38,133 balls of 155 T20 and one-day matches from a public commentary collection,
   TF-IDF + logistic regression, five folds by match. Macro-F1 0.78, leg-bye F1 0.44 (precision 0.71, recall 0.32). With the words that name an outcome removed: 0.72 and 0.31.
   Only 26% of leg-bye texts say "leg bye". We have no video of these matches, so it cannot be combined with the video models or compared with their scores. Not used.
+- Added 19:25, before any score on the CPL matches: one more candidate, the second look by the mean of the `r2x` and `r7` models (six models). It had the best val score
+  among simple pairs, and more leg byes are needed to tell whether that was luck. Focal loss was also suggested; not run, because class-balanced sampling already
+  addresses the same imbalance and there is no time for three more seeds.
