@@ -19,7 +19,6 @@ matplotlib
 seaborn
 lap>=0.5.12
 easyocr>=1.7.1
-rtmlib>=0.0.13
 onnxruntime-gpu>=1.19,<1.21
 yt-dlp[default]>=2026.12
 tensorboard

@@ -1,5 +1,5 @@
 #!/bin/bash
-# Fetch the third-party pretrained starting weights (COCO YOLO11, VideoMAE, DINOv2, RTMPose, EasyOCR)
+# Fetch the third-party pretrained starting weights (COCO YOLO11, VideoMAE, DINOv2, EasyOCR)
 # into the caches pointed to by HF_HOME / ULTRALYTICS_WEIGHTS / EASYOCR_MODULE_PATH.
 # Our own fine-tuned weights are fetched by scripts/download_weights.sh instead.
 set -euo pipefail
@@ -26,10 +26,4 @@ try:
     print("ok easyocr")
 except Exception as e:
     print("easyocr skipped:", e)
-try:
-    from rtmlib import Body
-    Body(mode="balanced", backend="onnxruntime", device="cpu")
-    print("ok rtmpose")
-except Exception as e:
-    print("rtmlib skipped:", e)
 EOF
