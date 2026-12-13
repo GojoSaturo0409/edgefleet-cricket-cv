@@ -130,3 +130,6 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   macro-F1 gain over the default, from a paired bootstrap that resamples val matches, excludes zero. Test is not used. No new models after this.
 - **Shot structure** (lengths and views of the first five shots, time to the next ball; boosted trees), run just after the rule above: AUC 0.69 and average
   precision 0.20 on other training matches (chance 0.10), AUC 0.76 and 0.10 on val (chance 0.02). Better than sound, far below the video models. Not used.
+- **18:37, choice made.** With all seeds in, two systems beside the default pass the 16:05 rule. The three main models with `r7` as the second look reach val
+  macro-F1 0.837 (leg-bye F1 0.52, 6 found and 3 false alarms) against 0.820 for the default, but the 95% interval of the gain is 0.000 to 0.039. It does not
+  exclude zero, so the default ships (`scripts/final_choice.py`). `r7` is the best lead for further work.
