@@ -14,7 +14,7 @@ set -euo pipefail
 source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env
 cd "$REPO"
-TAG=${TAG:-provisional}; M=$ROOT/models; mkdir -p "$M/pose_gru" "$M/videomae_outcome"
+TAG=${TAG:-provisional}; M=$ROOT/models; mkdir -p "$M/pose_gru" "$M/videomae_outcome"; rm -f "$M/READY_$TAG"
 python scripts/select_models.py --runs "$RUNS" --out "$M"   # best detector and seeds by validation score
 source "$M/selected.env"; VS=($VIDEO_SEEDS); PS=($POSE_SEEDS)
 [[ ${#VS[@]} == 3 && ${#PS[@]} == 3 ]] || { echo "expected 3 seeds each"; exit 1; }
@@ -44,4 +44,5 @@ tar -czf "$R/pose_gru.tar.gz" -C "$M/pose_gru" .; tar -czf "$R/videomae_outcome.
 if [[ -d $M/leg_bye_$TAG ]]; then tar -czf "$R/leg_bye.tar.gz" -C "$M/leg_bye_$TAG" --exclude=pred_test.csv .; else rm -f "$R/leg_bye.tar.gz"; fi
 [[ $TAG == final ]] && cp "$RUNS/leg_bye_selection_$TAG.json" eval/leg_bye_selection.json
 [[ $TAG == final ]] && python scripts/collect_results.py --data "$DATA" --runs "$RUNS"
+echo "$SLURM_JOB_ID" >"$M/READY_$TAG"   # hpc/render_relay.sh ships the models to the second render node
 echo "FUSE $TAG DONE"

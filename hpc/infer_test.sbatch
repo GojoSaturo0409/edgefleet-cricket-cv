@@ -22,9 +22,18 @@ LB=$M/leg_bye_$TAG; [[ -d $LB ]] || LB=null
 source "$M/selected.env"
 # Everything the output depends on. Model and fusion choice use val only, so the provisional run is usually identical to
 # the final one: then it is hard-linked instead of rendered again (~1 h per match).
-KEY=$( { cat "$M/fusion_$TAG.joblib" "$M"/{role_detector.pt,view_probe.pt,selected.env} "$M"/pose_gru/pose_gru.pt \
-  "$M/videomae_outcome/model.safetensors" $([[ $LB == null ]] || echo "$LB"/seed*/model.safetensors "$LB/meta.json") configs/infer.yaml configs/tracker_botsort.yaml; echo "${ARGS:-}"; } | md5sum | cut -c1-32)
-for T in "$TAG" safe provisional; do
+source hpc/render_key.sh; KEY=$(render_key "$M" "$TAG" "$LB")
+# Matches listed in state/REMOTE_RENDER are rendered on another node (hpc/render_relay.sh): wait for the result while it is
+# being worked on, render here if it never starts or takes too long.
+if grep -qx "$MATCH" "$HOME/edgefleet/state/REMOTE_RENDER" 2>/dev/null; then
+  Q=$RUNS/infer_test/remote; T0=$(date +%s)
+  while [[ "$(cat "$Q/$MATCH/.key" 2>/dev/null)" != "$KEY" ]]; do
+    LIMIT=900; [[ "$(cat "$Q/claim_$MATCH" 2>/dev/null)" == "$KEY" ]] && LIMIT=5400
+    (( $(date +%s) - T0 > LIMIT )) && { echo "no remote result for $MATCH, rendering here"; break; }
+    sleep 20
+  done
+fi
+for T in "$TAG" remote safe provisional; do
   P=$RUNS/infer_test/$T/$MATCH
   if [[ -s $P/events.json && "$(cat "$P/.key" 2>/dev/null)" == "$KEY" && -z "${FORCE:-}" ]]; then
     [[ $T == "$TAG" ]] || { rm -rf "$O"; mkdir -p "$(dirname "$O")"; cp -al "$P" "$O"; }
