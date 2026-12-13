@@ -124,3 +124,9 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
 - Adding the knee tap or the sound to the second look changes macro-F1 by less than 0.005, which is one ball.
 - The 18 s round `r5` was stopped after the first minutes to free its GPUs for `r7` and `r8`; it has no scores.
 - The training script prints test macro-F1 on the *unchecked* labels when a model finishes. For `r4x` seed 1 this was seen (0.623). It was not used for any choice.
+- **Final choice, fixed 18:29** (single-seed scores of `r3s`, `r7` and `r8` had been seen, their averages had not). About ten variants have been
+  compared on the same 14 val leg byes, so small gains are likely luck. The default is the mean of the three main models x umpire signal^0.5 with the
+  `r2x` second look (val macro-F1 0.820, passes the 16:05 rule). Another system replaces it only if it also passes that rule, and the 95% interval of its
+  macro-F1 gain over the default, from a paired bootstrap that resamples val matches, excludes zero. Test is not used. No new models after this.
+- **Shot structure** (lengths and views of the first five shots, time to the next ball; boosted trees), run just after the rule above: AUC 0.69 and average
+  precision 0.20 on other training matches (chance 0.10), AUC 0.76 and 0.10 on val (chance 0.02). Better than sound, far below the video models. Not used.
