@@ -19,9 +19,8 @@ Measured on 6 test matches that were never used for training or for choosing mod
 
 | component | metric | value |
 |---|---|---|
-| delivery outcome, 5 classes (406 deliveries) | macro-F1 / accuracy / ECE | 0.741 / 0.892 / 0.041 |
-| | single models instead of averages: macro-F1, mean ± std of 3 seeds | 0.744 ± 0.001 |
-| delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1 / accuracy | 0.715 / 0.904 |
+| delivery outcome, 5 classes (406 deliveries) | macro-F1 / accuracy / ECE | 0.775 / 0.887 / 0.039 |
+| delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1 / accuracy | 0.756 / 0.899 |
 | delivery detection, 5 full matches | recall | 164 of 168 (0.976) |
 | delivery detection, fast-cut highlights video | recall | 44 of 86 |
 | delivery detection, all 6 | precision | 0.816 |
@@ -31,15 +30,15 @@ Measured on 6 test matches that were never used for training or for choosing mod
 
 | outcome | precision | recall | F1 | test deliveries |
 |---|---|---|---|---|
-| normal | 0.87 | 0.99 | 0.92 | 218 |
+| normal | 0.87 | 0.97 | 0.92 | 218 |
 | wide | 0.96 | 0.74 | 0.84 | 35 |
-| **leg bye** | 0.33 | 0.13 | **0.18** | **8** |
+| **leg bye** | 0.33 | 0.38 | **0.35** | **8** |
 | four | 0.92 | 0.83 | 0.88 | 101 |
 | six | 0.97 | 0.82 | 0.89 | 44 |
 
 **Known weak spots**
 
-* **Leg bye is not solved.** The model finds 1 of 8 on the test matches, and 16 of 55 in a separate leg-bye test, where it raised no false alarm on 55 similar-looking singles. Examples are rare, and the cues that decide it are rarely visible.
+* **Leg bye is not solved.** The system finds 3 of 8 on the test matches, with 6 false alarms, 17 of 71 on the larger validation set, and @LB@ in a separate leg-bye test. Examples are rare, and often nothing on screen shows what it was.
 * **Fast-cut highlights lose about half their deliveries**, probably because of the rule that stops replays counting twice.
 * **The umpire-signal stream adds almost nothing** to the video model (0.716 against 0.714).
 * **The stock COCO detector tracks better** (IDF1 0.688, MOTA 0.790) but has no cricket roles. The tracking labels were
@@ -88,7 +87,7 @@ video ─► [A] shot cuts + view classifier ─► delivery windows (FPV shot +
           └─► [C] per window: C1 VideoMAE-B (FPV + follow-up frames, score bug masked)
                               C2 umpire-signal stream (pose keypoints ─► BiGRU / rule baseline)
                               late fusion (rule chosen on val by leave-one-match-out)
-                              second look at "normal" balls for leg byes (3 VideoMAE models trained on more matches)
+                              second look at "normal" balls for leg byes (3 VideoMAE models, four shifted clips per ball)
                                    ─► [D] renderer + JSONL/CSV/events exporters
 ```
 
@@ -141,6 +140,8 @@ python scripts/build_labels.py --data $DATA
 python scripts/train_detector.py --config configs/detector.yaml model=yolo11m.pt imgsz=960
 python scripts/train_video.py --labels $DATA/labels/windows_all.csv --data $DATA --out runs/video/seed0 seed=0
 python scripts/train_pose.py --data $DATA --labels $DATA/labels/windows_all.csv --out runs/pose/seed0 seed=0
+# second look for leg byes: earlier round's models trained on with the hard negatives (report §5.2)
+python scripts/train_video.py --labels data/labels/windows_r7.csv --data $DATA --out runs/video/r7/seed0 seed=0 backbone=<earlier round>/seed0 lr=1e-5 head_lr=1e-4 epochs=8
 python scripts/eval_activity.py --video runs/video/seed{0,1,2} --pose runs/pose/seed{0,1,2} --truth $DATA/labels/windows.csv
 python scripts/eval_detector.py --data $DATA --weights weights/role_detector.pt --imgsz 960
 python scripts/eval_roles.py --data $DATA --tag finetuned

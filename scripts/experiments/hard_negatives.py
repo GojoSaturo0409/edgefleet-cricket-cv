@@ -1,5 +1,5 @@
 """Training list for round r7: the normals a finished model finds most like a leg bye. Usage: hard_negatives.py MODEL_DIR OUT_CSV"""
-# Experiment, not part of the pipeline: results in docs/DEVLOG.md (13 Dec, 18:25).
+# Made the training list of the shipped leg-bye second look (data/labels/windows_r7.csv). Notes: docs/DEVLOG.md, 13 Dec 18:25 and 21:21.
 import os
 import csv,sys,json,random,numpy as np,torch,cv2,collections
 from pathlib import Path

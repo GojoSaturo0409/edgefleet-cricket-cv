@@ -4,7 +4,7 @@
 # or all at once with scripts/download_pretrained.sh.
 set -euo pipefail
 REPO=${REPO_SLUG:-GojoSaturo0409/edgefleet-cricket-cv}
-TAG=${WEIGHTS_TAG:-weights-v1}
+TAG=${WEIGHTS_TAG:-weights-v2}
 DEST=${1:-weights}
 mkdir -p "$DEST"
 FAILED=0

@@ -163,3 +163,9 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   system finds 11 of those; its scores are near 0.9 or near 0.01, rarely between. One clip has a frame every 0.8 s or so after the ball, so a knee tap can fall between two frames. New candidates
   `r7@4`, `r10@4` and `r7+r10@4` run the same models on four clips whose frames are shifted by a quarter of the spacing, and take the highest probability. No training is needed, and it
   replaces the idea of `r11`, which would not have finished in time. The idea came from the separate leg-bye test, so that test is no longer blind for these candidates; the choice uses val and CPL only.
+- **21:21, final choice on val + CPL** (4,580 balls, 23 matches, 71 leg byes; `eval/final_choice.json`). Two candidates pass the rule: `r7@4` (macro-F1 0.7133, gain 0.018, 95% interval
+  0.002 to 0.038) and `r7+r10@4` (0.7130, 0.005 to 0.033). The higher one ships: **`r7@4`**, threshold 0.5. Focal loss alone (`r10`) found 17 of 71 leg byes against 10 for the old
+  version, but with 34 false alarms against 12, and its interval includes zero.
+- **21:25, test scored with the new system.** The first run covered only 328 of the 407 balls: the script that cuts the shifted clips skipped balls whose label was added later by the
+  person who checked them. The 79 clips were added and the same system was scored again on all 406: **macro-F1 0.775, accuracy 0.887** (old version: 0.741, 0.892). Leg bye: 3 of 8 found
+  with 6 false alarms (old: 1 of 8 with 2).

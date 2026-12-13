@@ -21,8 +21,11 @@ Section 4 says exactly where.
 * **Full matches** are needed for wides and leg byes, which highlights usually cut. Highlights are rich in fours and sixes.
 * **Variety:** men's and women's; T20I, ODI, Test and domestic or franchise T20; day and day-night; coloured kit and
   whites; one club stream with lower production values; one 2012 broadcast at lower resolution.
-* **Also listed, not used for any reported result:** 31 more matches. `r4_*` (15, train) were collected for a further training
-  round, and `lb_*` (16, split `legbye_test`) for a separate leg-bye test.
+* **Also listed:** 63 more matches, outside the 58.
+  * `r4_*` (15 West Indies matches, 61.8 h): extra training data for the leg-bye second look only.
+  * `cpl_*` (21 Caribbean Premier League matches, split `val2`): second validation set, used only for the last choice between versions. 18 of them, 74.8 h, were labelled in time.
+  * `lb_*` (16, split `legbye_test`): a separate leg-bye test.
+  * `r6_*` (11): listed for a last training round that was not run.
 * **Skew:** 33 of the 58 videos are Sky UK broadcasts.
 
 ## 2. Splits: by match, never by clip
@@ -64,6 +67,7 @@ Section 4 says exactly where.
 |---|---|---|---|
 | delivery outcome | train | score-bug text aligned to Cricsheet | nobody |
 | delivery outcome | val | same | a person, for 399 clips; the rest keep the Cricsheet label |
+| delivery outcome | val 2 (`cpl_*`) and `r4_*` | score-bug text aligned to Cricsheet | nobody |
 | delivery outcome | **test** | Cricsheet alignment; model suggestions for 462 of 523 clips | a person, with the suggestion visible |
 | person boxes and roles | train, val | COCO YOLO11x boxes; roles from a classifier fitted on model-marked images | nobody |
 | person boxes and roles | **test** | COCO YOLO11x boxes; model pre-corrected 230 of 300 images | a person |
@@ -124,7 +128,10 @@ Labelled delivery windows:
 | **matches with labels** | **13 of 21** | **32 of 47** | **5** | **6** |
 
 * Round 1 lost 8 matches because their score bug could not be read. Of the 26 round-2 videos, 19 gave labels.
-* Training on both rounds uses at most 4,222 of the normal deliveries.
+* The leg-bye second look was trained on both rounds and the `r4_*` matches (158 leg byes), then on a small set of 1,636 clips: 136 leg byes (22 were dropped because a vision model judged the clip wrong), 200 wides, 300 fours, 150 sixes
+  and 850 normals, 500 of them picked because an earlier model found them most like a leg bye.
+* The second validation set (`cpl_*`) has 3,781 deliveries in the five classes: 2,920 normal, 363 fours, 271 sixes, 170 wides and 57 leg byes. 3,766 of them were scored.
+* Earlier versions of the second look used both rounds with at most 4,222 of the normal deliveries.
 * 61 of the 523 reviewed test clips and 46 of the 399 val clips were not deliveries (mostly replays) and are left out.
   One normal test delivery has no prediction, so outcome scores cover 406 of the 407 in the five output classes.
 
@@ -138,7 +145,9 @@ Camera views: `labels/views.csv` holds 7,639 frames from the 26 round-1 train an
 |---|---|
 | `sources.csv` | every video: URL, channel, match details, split |
 | `labels/windows.csv` | every labelled delivery window: frames, times, label and who or what set it. Round-2 training matches start with `r2_`; the main models use the other training matches |
-| `labels/windows_r2x.csv` | training rows for the leg-bye second look: both rounds, longer clips, at most 4,222 normals |
+| `labels/windows_r2x.csv` | training rows for the earlier version of the leg-bye second look: both rounds, longer clips, at most 4,222 normals |
+| `labels/windows_r7.csv` | training rows of the shipped leg-bye second look, with the hard negatives |
+| `labels/windows_val2.csv` | second validation set, 18 Caribbean Premier League matches |
 | `labels/verified/` | reviewed val and test outcomes, with the first guess next to each |
 | `labels/role_corrections/` | reviewed test boxes and roles |
 | `labels/gt_tracks/`, `labels/tracks_raw/` | track ground truth as used, and as saved by the tool |
