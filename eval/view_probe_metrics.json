@@ -1,7 +1,7 @@
 {
   "C": 0.003,
   "val_macro_f1": 0.9167352056732774,
-  "labels": "AI-assisted cluster labels, not human",
+  "labels": "model-assisted cluster labels, not made by a person",
   "n_train": 6156,
   "n_val": 1483,
   "report": {

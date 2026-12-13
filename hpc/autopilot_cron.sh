@@ -2,7 +2,7 @@
 # Workstation side of the autopilot, run by hand (hpc/tick.sbatch keeps the chain going on Ada without it):
 #   1. files dropped in ~/Documents/EdgeFleet-labels are copied into data/labels/ and pushed to Ada
 #   2. one autopilot tick on Ada (submits whatever is ready)
-#   3. results, demos, and the labelling packs for the helper are pulled back
+#   3. results, demos, and the labelling packs for the reviewer are pulled back
 L=$HOME/.local/state/edgefleet; mkdir -p "$L"
 (( $(date +%s) >= $(date -d '2026-12-13 21:00 +0530' +%s) )) && exit 0
 exec 9>"$L/.lock"; flock -n 9 || exit 0
