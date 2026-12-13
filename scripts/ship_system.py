@@ -26,17 +26,18 @@ from select_legbye import LB, load  # noqa: E402
 
 
 def copy_half(src: list[Path], dst: Path, meta: dict) -> None:
+    name = {d: f"seed{i}" for i, d in enumerate(src)}   # two rounds can be averaged
     import torch
     from safetensors.torch import load_file, save_file
 
     shutil.rmtree(dst, ignore_errors=True)
     dst.mkdir(parents=True)
     for d in src:
-        (dst / d.name).mkdir()
+        (dst / name[d]).mkdir()
         for f in ("config.json", "meta.json"):
-            shutil.copy(d / f, dst / d.name / f)
+            shutil.copy(d / f, dst / name[d] / f)
         w = {k: (v.to(torch.float16) if v.is_floating_point() else v).contiguous() for k, v in load_file(d / "model.safetensors").items()}
-        save_file(w, dst / d.name / "model.safetensors", metadata={"format": "pt"})
+        save_file(w, dst / name[d] / "model.safetensors", metadata={"format": "pt"})
     (dst / "meta.json").write_text(json.dumps(meta, indent=2))
 
 
@@ -51,10 +52,11 @@ def main() -> None:
     import joblib
 
     seeds = lambda kind, r: sorted(p.parent for p in (a.runs / kind / r).glob("seed*/pred_test.csv"))  # noqa: E731
-    V, S, G = seeds("video", c["main"]), seeds("video", c["look"]), seeds("pose", "main")
-    assert len(V) == len(S) == len(G) == 3
+    V, G = seeds("video", c["main"]), seeds("pose", "main")
+    S = [d for r in c["look"].split("+") for d in seeds("video", r)]
+    assert len(V) == len(G) == 3 and len(S) in (3, 6)
     copy_half(V, a.models / "videomae_outcome", {"round": c["main"], "extend_clip": c["main"][-1] in "xs7"})
-    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "extend_clip": c["look"][-1] in "xs57",
+    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "extend_clip": c["look"][-1] in "xs579",
                                                   "max_s": 18.0 if c["look"] == "r5" else 12.0, "val": c})
     shutil.rmtree(a.models / "pose_gru", ignore_errors=True)
     for d in G:
