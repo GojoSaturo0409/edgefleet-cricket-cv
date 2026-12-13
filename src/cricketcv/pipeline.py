@@ -196,14 +196,14 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
     """next_start: {delivery_id: start of the following window}, needed only when `wins` is a subset of the video's windows."""
     video_model = None
     if cfg.activity.video_model:
-        from cricketcv.activity.video_model import ClipStore, VideoOutcomeModel
+        from cricketcv.activity.video_model import ClipStore, load_video_model
 
-        video_model = VideoOutcomeModel(cfg.activity.video_model, cfg.device)
+        video_model = load_video_model(cfg.activity.video_model, cfg.device)
     gesture = None
     if cfg.activity.gesture == "learned":
-        from cricketcv.activity.pose_model import PoseGestureModel
+        from cricketcv.activity.pose_model import load_pose_model
 
-        gesture = PoseGestureModel(cfg.activity.gesture_model, cfg.device)
+        gesture = load_pose_model(cfg.activity.gesture_model, cfg.device)
     fusion = None
     if cfg.activity.fusion_model:
         if gesture is None:

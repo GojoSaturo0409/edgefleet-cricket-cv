@@ -44,6 +44,20 @@ def build_model(cfg, d_in: int = D_IN):
     return Net()
 
 
+class PoseEnsemble:
+    """Mean gesture probabilities of several checkpoints (directory with one per seed*/)."""
+
+    def __init__(self, d: str | Path, device: str = "cuda:0"):
+        self.models = [PoseGestureModel(s, device) for s in sorted(Path(d).glob("seed*"))]
+
+    def __call__(self, seq: list) -> np.ndarray:
+        return np.mean([m(seq) for m in self.models], 0)
+
+
+def load_pose_model(d: str | Path, device: str = "cuda:0") -> PoseGestureModel | PoseEnsemble:
+    return PoseEnsemble(d, device) if any(Path(d).glob("seed*")) else PoseGestureModel(d, device)
+
+
 class PoseGestureModel:
     """Directory with pose_gru.pt + meta.json (written by scripts/train_pose.py)."""
 

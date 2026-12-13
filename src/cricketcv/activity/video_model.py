@@ -146,6 +146,33 @@ def clip_end(start: int, end: int, next_start: int | None, fps: float, max_s: fl
     return new if new - end > 0.2 * fps else end
 
 
+class VideoEnsemble:
+    """Mean probabilities of several checkpoints (directory with one VideoMAE checkpoint per seed*/) on the same clip."""
+
+    def __init__(self, d: str | Path, device: str = "cuda:0"):
+        self.models = [VideoOutcomeModel(s, device) for s in sorted(Path(d).glob("seed*"))]
+        self._box_cache, self.clips = {}, ClipStore()
+
+    @property
+    def clips(self) -> ClipStore:
+        return self.models[0].clips
+
+    @clips.setter
+    def clips(self, store: ClipStore) -> None:
+        for m in self.models:
+            m.clips, m._box_cache = store, self._box_cache
+
+    def clip(self, *window) -> tuple:
+        return self.models[0].clip(*window)
+
+    def predict(self, *window) -> np.ndarray:
+        return np.mean([m.predict(*window) for m in self.models], 0)
+
+
+def load_video_model(d: str | Path, device: str = "cuda:0") -> VideoOutcomeModel | VideoEnsemble:
+    return VideoEnsemble(d, device) if any(Path(d).glob("seed*")) else VideoOutcomeModel(d, device)
+
+
 class LegByeModel:
     """Second-stage models (directory: meta.json {threshold, extend_clip} + one VideoMAE checkpoint per seed*/)."""
 
