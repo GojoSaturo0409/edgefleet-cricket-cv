@@ -656,19 +656,19 @@ system had to raise macro-F1 by at least 0.02 without losing more than 0.02 on w
 The last row is best, but its gain over the shipped system has a 95% interval of 0.000 to 0.039 (paired bootstrap over matches). We had fixed the rule that this
 interval must exclude zero, so it does not ship. All of this rests on 14 leg byes.
 
-**A separate leg-bye test.** Eight leg byes say little, so we built a second test from 15 West Indies matches that no model was
+**A separate leg-bye test.** Eight leg byes say little, so we built a second test from 16 West Indies matches that no model was
 trained on: every leg bye in the Cricsheet scorecard, each paired with the nearest ball that went for one run off the bat
 (`scripts/eval_legbye_set.py`, `eval/leg_bye_test.json`). The outcome comes from the scorecard. A vision model found the times, and a
 person checked the leg byes. The rules were fixed before any score was seen, and the full pipeline ran on its own delivery windows.
 
-| 50 leg byes and 50 look-alike singles | leg byes found | 95% interval | singles wrongly called leg bye |
+| 55 leg byes and 55 look-alike singles | leg byes found | 95% interval | singles wrongly called leg bye |
 |---|---|---|---|
-| main model only | 2 (4%) | 1–13% | 0 |
-| **with the second look** | **13 (26%)** | 16–40% | **0** (at most 7%) |
+| main models only | 2 (4%) | 1–12% | 0 |
+| **with the second look (shipped)** | **16 (29%)** | 19–42% | **0** (at most 7%) |
 
-So the second look does help, even though it changed nothing on the main test, and it is careful: it raised no false alarm here. Three of every four
+So the second look does help, even though it changed nothing on the main test, and it is careful: it raised no false alarm here. Seven of every ten
 leg byes are still missed. Half the balls in this test are leg byes, far more than in a match, so its numbers must not be
-compared with the F1 scores above. One of the 16 planned matches could not be downloaded.
+compared with the F1 scores above.
 
 Class-balanced sampling is used in all our video training. We did not run a version without it, so we make no claim
 about its effect.

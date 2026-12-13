@@ -152,3 +152,5 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   addresses the same imbalance and there is no time for three more seeds.
 - 19:47, still before any score on the CPL matches: round `r9` is dropped. Ten of its eleven new matches are one-day games whose videos were still downloading, so they could
   not be labelled and trained on before the stop. One CPL video failed to download as well: 20 matches are left for `val2`.
+- **Separate leg-bye test with the shipped system, 20:00:** 16 of 55 leg byes found (29%, 95% interval 19 to 42%), no false alarm on 55 singles. The version before the
+  seeds were averaged found 17 of 55. Not used for any choice.
