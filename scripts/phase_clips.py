@@ -44,9 +44,10 @@ def main() -> None:
     for x in ("labels", "data", "out"):
         ap.add_argument(f"--{x}", type=Path, required=True)
     ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--split", default="val")
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
-    R = [r for r in csv.DictReader(open(a.labels)) if r["split"] == "val" and r["label"] in OUTCOMES and r["label_source"] != "unlabelled"]
+    R = [r for r in csv.DictReader(open(a.labels)) if r["split"] == a.split and r["label"] in OUTCOMES and r["label_source"] != "unlabelled"]
     boxes = {}
     for m in {r["match_id"] for r in R}:
         for x in csv.DictReader(open(a.data / "weak_labels" / f"{m}.csv")):

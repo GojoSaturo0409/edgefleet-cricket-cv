@@ -68,13 +68,16 @@ def main() -> None:
 
     truth = {(r["match_id"], r["delivery_id"]): r["label"] for r in csv.DictReader(open(a.truth))
              if r["split"] == "test" and r["label_source"] == "human" and r["label"] in OUTCOMES}
-    P = [[load(d / "pred_test.csv") for d in x] for x in (V, G, S)]
-    K = sorted(set(truth).intersection(*(p for x in P for p in x)))
+    P = [[load(d / "pred_test.csv") for d in x] for x in (V, G)]
+    # second look: one clip per ball, or four shifted clips (@4, pred_testphase_p*.csv from phase_clips.py + predict_clips.py)
+    L = [[load(d / f"pred_testphase_p{i}.csv") for d in S] for i in range(4)] if "@4" in c["look"] else [[load(d / "pred_test.csv") for d in S]]
+    K = sorted(set(truth).intersection(*(p for x in P + L for p in x)))
     print(f"{len(K)} of {len(truth)} person-checked test deliveries")
     lab = [truth[k] for k in K]
-    v, g, s = (np.array([[p[k] for k in K] for p in x]) for x in P)
+    v, g = (np.array([[p[k] for k in K] for p in x]) for x in P)
+    s = np.max([np.mean([[p[k][LB] for k in K] for p in x], 0) for x in L], 0)
     avg = fusion.predict_proba(np.concatenate([v.mean(0), g.mean(0)], 1))
-    look = lambda b: np.stack([leg_bye_stage(p, q, c["threshold"]) for p, q in zip(b, s.mean(0)[:, LB])])  # noqa: E731
+    look = lambda b: np.stack([leg_bye_stage(p, q, c["threshold"]) for p, q in zip(b, s)])  # noqa: E731
     rows = {"averaged models x umpire signal": avg, "shipped: averaged models + leg-bye stage": look(avg)}
     with open(a.out / "activity_ablation.csv", "a", newline="") as f:
         for n, p in rows.items():
