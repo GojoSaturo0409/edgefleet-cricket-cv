@@ -94,3 +94,10 @@ development" section is built from this file.
 - **First full test renders with the leg-bye stage (round 2), looked at before the final run.** On three matches it calls 11 leg byes; by Cricsheet
   one is right (`eng_pak_t20i` 2.4) and about ten real ones are missed. So the val gain may not carry over. Nothing was changed because of this: the
   rule that decides whether the stage ships was fixed earlier and uses val only. The final test scores will be reported as they come.
+
+### 13 Dec, 16:05: rule for changing the outcome system after the 16:30 results (written before any of these scores were seen)
+- Candidates: any combination of the trained rounds (averages, per-class mixes, stacking, class weights, several clips per ball), and rounds 3 and 4.
+- Everything a candidate chooses (weights, thresholds) is chosen inside leave-one-match-out on validation. Test is not read.
+- It replaces the current system only if validation macro-F1 rises by at least 0.02 over the current *type* of system (mean over the three main
+  seeds, not the one shipped seed, which was picked for its score), wide, four and six do not drop by more than 0.02 each, and it wins in at least
+  3 of the 5 validation matches. Last change 20:00.
