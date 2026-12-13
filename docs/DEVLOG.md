@@ -91,3 +91,6 @@ development" section is built from this file.
   nearest ball of the same innings that went for one run off the bat; ball list from Cricsheet, times marked by hand. Reported on its own as recall
   and false-alarm rate, never mixed into the main test scores or used to choose a model. (2) Ball marks on two 10-minute spans (20% and 75% of the video)
   of each full test match, because the mid-match spans of `mlc26_wf_miny` and `nz_sl_t20i3_2023` fell mostly in the innings break (1 and 3 balls).
+- **First full test renders with the leg-bye stage (round 2), looked at before the final run.** On three matches it calls 11 leg byes; by Cricsheet
+  one is right (`eng_pak_t20i` 2.4) and about ten real ones are missed. So the val gain may not carry over. Nothing was changed because of this: the
+  rule that decides whether the stage ships was fixed earlier and uses val only. The final test scores will be reported as they come.

@@ -2,7 +2,7 @@
 """Pick and cut the demo videos (samples/videos/demo_*.mp4) from TEST-split inference runs.
 
 For each scenario (wide, leg_bye, boundary_four, boundary_six) choose the delivery that is (1) from a test match,
-(2) correctly predicted according to the person-checked label (data/labels/verified/*.csv) when one exists,
+(2) correctly predicted according to the person-checked label (data/labels/verified/*.csv), else the Cricsheet scorecard,
 (3) highest outcome_conf. Cut [start - pre, end + post] (+ the banner) from output.mp4, re-encode to 720p-ish
 H.264 under the size cap. Also cut demo_full_over.mp4: the longest run of >= 6 consecutive deliveries.
 Writes samples/videos/demos.json describing every pick (match, times, predicted vs verified label) for the README.
@@ -29,6 +29,16 @@ def verified() -> dict:
     return v
 
 
+def scorecard(d: Path | None) -> dict:
+    """Cricsheet labels of the windows ($DATA/weak_labels/<match>.csv), for picks nobody reviewed."""
+    v = {}
+    for f in d.glob("*.csv") if d else ():
+        for r in csv.DictReader(open(f)):
+            if r["cricsheet_label"]:
+                v[(r["match_id"], int(r["start_frame"]))] = r["cricsheet_label"]
+    return v
+
+
 def cut(src: Path, dst: Path, s: float, e: float, max_mb: float) -> float:
     dur = e - s
     kbps = int(max_mb * 8192 * 0.92 / dur) - 96  # video bitrate budget after 96 kb/s audio
@@ -44,12 +54,13 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=Path, required=True, help="dir with <match>/{events.json,output.mp4}")
     ap.add_argument("--out", type=Path, default=ROOT / "samples/videos")
+    ap.add_argument("--weak-labels", type=Path)
     ap.add_argument("--pre", type=float, default=2.0)
     ap.add_argument("--post", type=float, default=4.0)
     ap.add_argument("--max-mb", type=float, default=24.0)
     a = ap.parse_args()
     split = {r["match_id"]: r["split"] for r in csv.DictReader(open(ROOT / "data/sources.csv"))}
-    ver = verified()
+    ver, card = verified(), scorecard(a.weak_labels)
     cands = {k: [] for k in SCEN}
     runs = {}
     for ev_p in sorted(a.runs.glob("*/events.json")):
@@ -59,10 +70,11 @@ def main() -> None:
         ev = json.loads(ev_p.read_text())
         runs[m] = ev
         for d in ev["deliveries"]:
-            truth = ver.get((m, d["start_frame"]))
+            k = (m, d["start_frame"])
+            truth = ver.get(k) or card.get(k)
             if d["outcome"] in cands and (truth is None or truth == d["outcome"]):
-                # verified-correct picks rank above unverified ones
-                cands[d["outcome"]].append((truth is not None, d["outcome_conf"], m, d))
+                # person-checked picks rank above scorecard-checked ones, and those above unchecked ones
+                cands[d["outcome"]].append((2 if k in ver else int(k in card), d["outcome_conf"], m, d))
     a.out.mkdir(parents=True, exist_ok=True)
     picks = {}
     for oc, lst in cands.items():
@@ -75,7 +87,7 @@ def main() -> None:
         mb = cut(a.runs / m / "output.mp4", a.out / f"{SCEN[oc]}.mp4", s, e, a.max_mb)
         picks[SCEN[oc]] = {"match": m, "split": "test", "delivery_id": d["delivery_id"], "start_s": round(s, 2),
                            "end_s": round(e, 2), "predicted": oc, "conf": conf,
-                           "verified_label": ver.get((m, d["start_frame"])), "size_mb": round(mb, 1)}
+                           "verified_label": ver.get((m, d["start_frame"])), "scorecard_label": card.get((m, d["start_frame"])), "size_mb": round(mb, 1)}
         print(SCEN[oc], picks[SCEN[oc]])
     # Full over: longest run of consecutive windows (gap < 60 s) in any test match, first 6 deliveries of it.
     best = None

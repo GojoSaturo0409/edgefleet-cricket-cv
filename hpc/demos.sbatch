@@ -15,7 +15,7 @@ cd "$REPO"
 TAG=${TAG:-provisional}
 if [[ $TAG == final ]]; then V=samples/videos; N=samples/annotations; else V=${DEMOS:-$HOME/edgefleet/demos_provisional}; N=$V; fi
 mkdir -p "$V" "$N"
-python scripts/make_demos.py --runs "$RUNS/infer_test/$TAG" --out "$V"
+python scripts/make_demos.py --runs "$RUNS/infer_test/$TAG" --weak-labels "$DATA/weak_labels" --out "$V"
 python scripts/make_samples.py --runs "$RUNS/infer_test/$TAG" --demos "$V/demos.json" --out "$N"
 if [[ $TAG == final ]]; then
   python scripts/failure_cases.py --data "$DATA" --runs "$RUNS/infer_test/final"
