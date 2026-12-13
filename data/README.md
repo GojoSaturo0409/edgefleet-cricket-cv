@@ -3,63 +3,133 @@
 > **Research / assessment use only. Raw broadcast footage is not redistributed.** The repo stores only URLs,
 > timestamps, our labels and derived annotations. Videos are fetched by `scripts/download_videos.py`.
 
+**In short:** training labels are automatic, validation and test labels were reviewed by a person, and an AI assistant
+helped with much of the test annotation. Section 4 says exactly where.
+
 ## 1. Our footage (`data/sources.csv`)
 
-32 videos from **official channels** (New Zealand Cricket, ECB, Lord's, Windies Cricket, MLC Network, Betway
-SA20, Somerset / Lancashire County Cricket, The Big Bash / cricket.com.au), ~89 h in total:
+58 videos from **official channels**, about 208 h. They came in two rounds; the second was chosen for more wides and leg byes.
 
-| kind | # | why |
+| | round 1 | round 2 |
 |---|---|---|
-| full match / innings "IN FULL" uploads (one is a condensed 1 h 52 min cut) | 25 | every delivery is present: needed for **wides and leg byes**, which highlights cut |
-| every-ball classic (Test) | 1 | leg byes, keeper standing up, red ball / whites |
-| 10-15 min highlights | 6 | rich in fours and sixes |
+| videos | 32 | 26 (all train) |
+| hours | 88.9 | 118.7 |
+| kind | 25 full matches or innings, 6 highlights, 1 every-ball Test package | 26 full matches or innings |
+| channels | New Zealand Cricket, ECB, Lord's, Windies Cricket, MLC Network, Betway SA20, Somerset, Lancashire, The Big Bash, cricket.com.au | ECB (20), New Zealand Cricket (3), Lord's (2), Windies Cricket (1) |
 
-Variety: men's and women's; T20I, ODI, Test, franchise T20 (MLC, SA20, BBL, Vitality Blast); broadcasters Sky UK,
-Spark/Sky NZ, CWI, Willow/MLC, SuperSport, Fox/Seven; day and day-night; coloured kit and whites; one club
-stream (lower production) and one 2012 broadcast (older, lower resolution).
+* **Full matches** are needed for wides and leg byes, which highlights usually cut. Highlights are rich in fours and sixes.
+* **Variety:** men's and women's; T20I, ODI, Test and domestic or franchise T20; day and day-night; coloured kit and
+  whites; one club stream with lower production values; one 2012 broadcast at lower resolution.
+* **Skew:** 33 of the 58 videos are Sky UK broadcasts.
 
-### Splits — **by match**, never by clip
+## 2. Splits: by match, never by clip
 
-| split | matches | hours |
-|---|---|---|
-| train | 21 | 59.4 |
-| val | 5 | 12.6 |
-| test | 6 | 16.9 |
+| split | matches | hours | women's matches |
+|---|---|---|---|
+| train | 47 | 178.1 | 20 |
+| val | 5 | 12.6 | 0 |
+| test | 6 | 16.9 | 1 |
 
-The `split` column in `sources.csv` is the only source of truth.
-All frames, windows, crops and keypoint sequences derived from a video inherit its match's split. Test matches
-span five broadcast families (NZC, Sky UK, CWI, MLC, Fox) and include a women's match and a highlights package.
+* The `split` column in `sources.csv` is the only source of truth. Every frame, window, crop and keypoint sequence
+  inherits its match's split.
+* No Cricsheet ID or YouTube ID appears twice, so no match is in two splits. Two round-2 matches come from the same
+  series as a test match (different games, same teams).
+* Test matches cover five broadcast families (NZC, Sky UK, CWI, MLC, Fox), one women's match and one highlights video.
 
-## 2. Public datasets
+## 3. Public datasets
 
 | dataset | used for | licence / terms | status |
 |---|---|---|---|
-| SNOW umpire poses (Ravi et al. 2018) | pretraining the umpire-gesture classifier (six / wide / no ball / out / none); umpire vs non-umpire | released with the paper on GitHub for research; cite the paper | downloaded |
-| FPV Shot Detection (Abbas et al.) | nothing | annotations on GitHub (cite paper) | **considered, not used** |
-| Cricsheet ball-by-ball | weak labels (extras type, boundary) aligned to our windows | Open Data Commons Attribution (ODC-By) | downloaded |
-| rokmr/cricket-shot (HF) | nothing | Apache-2.0 | **considered, not used** |
-| Roboflow Cricket Umpire Action Detection | nothing | per Roboflow Universe page (needs API key) | **considered, not used** |
-| SNWOLF (Nandyal et al. 2022) | only set with leg-bye / four signals | not publicly downloadable that we could find | **considered, not used** |
+| Cricsheet ball-by-ball | training labels, aligned to our windows | Open Data Commons Attribution (ODC-BY) | used |
+| SNOW umpire poses (Ravi et al., 2018) | pretraining the umpire-signal classifier | on GitHub without a licence file; research use, cite the paper | used |
+| FPV Shot Detection (Abbas et al.) | – | annotations on GitHub (cite the paper) | considered, not used |
+| rokmr/cricket-shot (HF) | – | Apache-2.0 | considered, not used: shot types, not outcomes |
+| Roboflow Cricket Umpire Action Detection | – | per its Universe page (needs an API key) | considered, not used |
+| SNWOLF (Nandyal et al., 2022) | – | no public download found | considered, not used |
+| CricBench (HF) | – | Apache-2.0 | considered, not used: one match, 6 leg byes, 3 of them verified |
+| Cricket_Delivery_Videos (HF) | – | Apache-2.0 | considered, not used: no leg-bye or wide labels |
 
-## 3. Annotation methodology
+## 4. How the labels were made
 
-See `docs/technical_report.md` §3. Summary:
-1. **Delivery windows** come from our segmentation (FPV shot + follow-up, ≤ 12 s).
-2. **Weak labels**: the score-bug text of each window is aligned to Cricsheet ball-by-ball data. Labels guessed from score
-   changes alone are kept in `$DATA/weak_labels/<match>.csv` but not used: reviewers agreed with only 20 of 62.
-3. **Human verification** (accept / fix) of every val and test window first guessed to be an event, plus a fixed sample of the
-   others (25% test, 15% val). Train labels are not human-checked. **Test metrics use human labels only.** The test set
-   therefore over-represents events compared with a full match.
-4. The score bug is used **only for labelling**; models see frames with the score-bug region blacked out.
+| label | split | first guess | who checked it |
+|---|---|---|---|
+| delivery outcome | train | score-bug text aligned to Cricsheet | nobody |
+| delivery outcome | val | same | a person, for 399 clips; the rest keep the Cricsheet label |
+| delivery outcome | **test** | Cricsheet alignment; AI suggestions for 462 of 523 clips | a person, with the suggestion visible |
+| person boxes and roles | train, val | COCO YOLO11x boxes; roles from a classifier fitted on AI-marked images | nobody |
+| person boxes and roles | **test** | COCO YOLO11x boxes; AI pre-corrected 230 of 300 images | a person |
+| track IDs | **test** | YOLO11x + ByteTrack; corrections proposed by AI | a person |
+| delivery release times | **test** | AI listed where live deliveries were, from still frames | a person pressed the key for every release |
+| camera view | train, val | clusters of DINOv2 features named by AI | nobody |
 
-Person/role boxes: model-assisted (COCO YOLO11x + pitch-geometry roles) then corrected by hand; tracking GT on
-short test clips in MOT format.
+### Delivery outcomes
 
-## 4. Counts
+1. Our segmentation cuts each video into **delivery windows** (the bowler's-end shot plus follow-up, at most 12 s).
+2. The score-bug text of each window is aligned to Cricsheet. Labels guessed from score changes alone are **not used**:
+   a reviewer agreed with only 20 of 62 on validation.
+3. A person reviewed every val and test window first guessed to be an event, plus a fixed sample of the others
+   (15% on val, 25% on test). The review page showed the first guess.
+4. Test metrics use reviewed labels only.
 
-`scripts/build_labels.py` writes the current counts to `$DATA/labels/windows_summary.json`.
+**How the 523 test clips were reviewed**
 
-Camera views: `data/labels/views.csv` holds 7,639 frames from the 26 train and val matches. They were **labelled with AI
-help, not by a person** (clusters of image features named from contact sheets, borderline frames one at a time).
+* Clips 1 to 61: labelled by the reviewer, who asked the AI assistant about the ones they were stuck on.
+* The other 462: the assistant suggested a label from the Cricsheet record and still frames, and flagged 38 as uncertain.
+  The reviewer confirmed or changed each one and **kept 459**.
+* From the saved files, two passes over these clips took at most about an hour for 83 minutes of video, so clips were
+  skimmed or sped up rather than all watched in full.
 
-No val match is a women's match (train has 4, test 1).
+**What this means for the scores**
+
+* There was one reviewer, no second opinion and no blind re-check. **The test label error rate is not known.**
+* Agreement between Cricsheet and the test labels (374 of 392) is partly circular, because the suggestions use
+  Cricsheet too. The validation figure (324 of 345, 94%) is the better guide, though the first guess was visible there as well.
+* The test set over-represents events, so accuracy and rare-class precision would differ on a full match.
+
+### Roles, tracks and release times
+
+* **Train and val roles.** An AI assistant marked the people in 252 train and 60 val images from contact sheets
+  (`labels/role_boxes_ai.csv`). A classifier fitted on the train marks then labelled all 1,890 train and 450 val images.
+* **Test roles (300 images, 1,351 boxes).** The assistant made 502 role changes and deleted 57 boxes. The reviewer went
+  through every image, drew missing people and changed 61 images. Half the images took under 2 s, and people in the
+  crowd were handled inconsistently.
+* **Tracks (3 clips, 440 frames, 972 boxes, 27 people).** Every 3rd frame was corrected. `engw_nzw_t20i` was saved exactly as
+  proposed. IDs continue across camera cuts here, while our tracker restarts them at each cut.
+* **Release times (132).** Very uneven: 86 come from the highlights video and only 1 and 3 from `mlc26_wf_miny` and
+  `nz_sl_t20i3_2023`, so read the detection scores per match. A delivery missed by the AI scan could also be missing here.
+
+**The score bug is used only for labelling.** It is blacked out in the outcome models' input.
+
+## 5. Counts
+
+Labelled delivery windows:
+
+| class | train, round 1 | train, rounds 1 + 2 | val | test |
+|---|---|---|---|---|
+| normal | 2,224 | 7,914 | 638 | 219 |
+| four | 341 | 1,067 | 94 | 101 |
+| six | 118 | 214 | 45 | 44 |
+| wide | 86 | 308 | 23 | 35 |
+| leg bye | 41 | 104 | 14 | 8 |
+| wicket and no-ball (not output classes, left out) | 146 | 442 | 57 | 55 |
+| **matches with labels** | **13 of 21** | **32 of 47** | **5** | **6** |
+
+* Round 1 lost 8 matches because their score bug could not be read. Of the 26 round-2 videos, 19 gave labels.
+* Training on both rounds uses at most 4,222 of the normal deliveries.
+* 61 of the 523 reviewed test clips and 46 of the 399 val clips were not deliveries (mostly replays) and are left out.
+  One normal test delivery has no prediction, so outcome scores cover 406 of the 407 in the five output classes.
+
+Person boxes on the 300 test images: striker 218, non-striker 180, wicketkeeper 192, umpire 154, other 607.
+
+Camera views: `labels/views.csv` holds 7,639 frames from the 26 round-1 train and val matches.
+
+## 6. Files
+
+| path | content |
+|---|---|
+| `sources.csv` | every video: URL, channel, match details, split |
+| `labels/verified/` | reviewed val and test outcomes, with the first guess next to each |
+| `labels/role_corrections/` | reviewed test boxes and roles |
+| `labels/gt_tracks/`, `labels/tracks_raw/` | track ground truth as used, and as saved by the tool |
+| `labels/gt_deliveries/` | marked release times, one file per test match |
+| `labels/role_boxes_ai.csv`, `labels/views.csv` | AI-made marks for roles and camera views |

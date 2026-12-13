@@ -31,7 +31,8 @@ delivery).
 
 ### 1.2 Headline results (test matches only)
 
-All numbers are on the 6 held-out test matches, against human-verified labels only (§3.3). The verified test set
+All numbers are on the 6 held-out test matches. A person checked every test label, most of them with an AI suggestion
+visible (§3.3). The test set
 is every window the weak labeller called an event, plus a fixed 25% sample of the rest, so *normal* deliveries are
 under-represented relative to a real match (§3.3, §8).
 
@@ -124,7 +125,9 @@ JSON Schemas for the frame and event records are in `src/cricketcv/io/schemas/` 
 
 ### 3.1 Sources and licences
 
-**Our footage.** 32 videos from official channels, 88.9 h in total, listed by URL in `data/sources.csv`:
+**Our footage.** 58 videos from official channels, 207.6 h in total, listed by URL in `data/sources.csv`. 32 were collected
+first (88.9 h). 26 more full matches, all for training (118.7 h), were added in a second round to find more wides and
+leg byes. The first round has:
 
 - **Channels:** New Zealand Cricket, ECB, Lord's, Windies Cricket, MLC Network, Betway SA20, Somerset and
   Lancashire county cricket, The Big Bash and cricket.com.au.
@@ -159,7 +162,8 @@ URLs, timestamps, our labels, derived annotations and short processed demo clips
 
 | split | matches | hours | full match / highlights / every-ball | men's / women's |
 |---|---|---|---|---|
-| train | 21 | 59.4 | 16 / 4 / 1 | 17 / 4 |
+| train, round 1 | 21 | 59.4 | 16 / 4 / 1 | 17 / 4 |
+| train, round 2 | 26 | 118.7 | 26 / 0 / 0 | 9 / 16 (one not identified) |
 | val | 5 | 12.6 | 4 / 1 / 0 | 5 / 0 |
 | test | 6 | 16.9 | 5 / 1 / 0 | 5 / 1 |
 
@@ -184,9 +188,9 @@ assistance, against each video's YouTube page and the Cricsheet scorecards.
 That check found three wrong Cricsheet IDs and filled 17 missing ones. All labels were regenerated and all outcome models
 retrained afterwards (§9).
 
-### 3.3 Delivery labels: weak labels first, then human verification
+### 3.3 Delivery labels: weak labels first, then review by a person
 
-Labelling every delivery in 89 hours of cricket by hand was not possible in the time available. Instead, the
+Labelling every delivery in over 200 hours of cricket by hand was not possible in the time available. Instead, the
 computer makes a first guess (a "weak label") for every delivery window from **two independent sources**
 (`scripts/autolabel_events.py`), and people then check those guesses:
 
@@ -219,11 +223,11 @@ computer makes a first guess (a "weak label") for every delivery window from **t
    - The choices are normal, wide, leg bye, four, six, wicket, no-ball or *not a delivery*. *Not a delivery*
      covers replays, adverts and bad windows.
    - Reviewers are told to judge from the cricket, not the guess, and to **skip a clip rather than guess**.
-5. **Merging** (`scripts/build_labels.py`): human label > Cricsheet label. Windows with neither are not used.
+5. **Merging** (`scripts/build_labels.py`): reviewed label > Cricsheet label. Windows with neither are not used.
    - **Labels from score-bug changes alone are discarded.** Reviewers agreed with only 20 of 62 of them on val (32%), against
      324 of 345 (94%) for Cricsheet-aligned labels. Most of the 21 misses were windows that were not deliveries.
-   - **On test matches, only human-verified labels are kept**, so reported metrics never rest on weak labels.
-   - The agreement between weak and human labels is logged for each source.
+   - **On test matches, only reviewed labels are kept**, so reported metrics never rest on unchecked weak labels.
+   - The agreement between weak and reviewed labels is logged for each source.
    - Which test windows went to review was decided from the first, weaker version of the labels.
    - **Training** uses a second table with the same priority but no test filter (`windows_all.csv`). Test rows
      there only produce predictions; they never train a model or pick a checkpoint. Train and val rows use human
@@ -235,11 +239,34 @@ scoreboard. An ablation trains the same model without the mask to show what this
 
 | label statistic | value |
 |---|---|
-| delivery windows (train / val / test) | TBD / TBD / TBD |
-| windows per class (train / val / test) | TBD |
-| windows verified by a person (val / test) | TBD / TBD |
-| weak-vs-human agreement: Cricsheet-aligned / OCR only | TBD / TBD |
-| windows dropped as *not a delivery* | TBD |
+| labelled windows, train (round 1 / both rounds) | 2,956 / 10,049 |
+| labelled windows, val / test | 871 / 462 |
+| windows reviewed by a person (val / test) | 399 / 523 |
+| val agreement with the reviewer: Cricsheet-aligned / score bug alone | 324 of 345 (94%) / 20 of 62 (32%) |
+| test agreement with the reviewer: Cricsheet-aligned (partly circular, see below) | 374 of 392 (95%) |
+| reviewed windows marked *not a delivery* (val / test) | 46 (11.5%) / 61 (11.7%) |
+
+| class | train, round 1 | train, both rounds | val | test |
+|---|---|---|---|---|
+| normal | 2,224 | 7,914 | 638 | 219 |
+| four | 341 | 1,067 | 94 | 101 |
+| six | 118 | 214 | 45 | 44 |
+| wide | 86 | 308 | 23 | 35 |
+| leg bye | 41 | 104 | 14 | 8 |
+| wicket and no-ball (not output classes) | 146 | 442 | 57 | 55 |
+
+**How the test labels were made.** A person checked all 523, with more AI help than on val:
+
+1. The reviewer labelled clips 1–61 first, asking an AI assistant about the ones they were stuck on.
+2. For the other 462 clips the assistant **suggested a label**, from the Cricsheet record and still frames of the clip. The
+   review page showed the suggestion and its reason, and flagged 38 as uncertain.
+3. The reviewer confirmed or changed each suggestion, then went over them again. They kept 459 of the 462.
+4. From the saved files, the two passes took at most about an hour for 83 minutes of video, so clips were skimmed or sped
+   up rather than all watched in full.
+
+The test labels are therefore **checked by a person with AI suggestions visible, not labelled blind**. Agreement between
+Cricsheet and the test labels is partly circular, because the suggestions use the same records. There was one reviewer and
+no blind re-check, so the remaining error rate is not known.
 
 ### 3.4 Person and role labels
 
@@ -254,7 +281,7 @@ scoreboard. An ablation trains the same model without the mask to show what this
 - **Roles, current version (`scripts/relabel_roles.py`):** we marked every person in 252 train images (12 from each of
   the 21 train matches) and 60 val images. A logistic regression on DINOv2 features of the person crop plus the person's
   position relative to the others then relabels all 1,890 train and 450 val images, again with at most one striker, one
-  non-striker and one wicketkeeper per image. Test images keep their first labels and are corrected by a person.
+  non-striker and one wicketkeeper per image. Test images keep their first labels and are corrected separately (below).
 
 **These marks were made by an AI assistant from contact sheets, not by a person**
 (`data/labels/role_boxes_ai.csv`). People whose role could not be told from one frame, mostly batters who had crossed
@@ -268,32 +295,41 @@ for a run, are marked *unsure* and left out of fitting and scoring. They are use
 Leave-one-match-out macro-F1 on the train matches is 0.90. The fault was first noticed while looking at rendered test
 videos; every fix was then developed and checked on train and val images only.
 
-People then correct the boxes and roles in a browser tool (`tools/annotation/make_role_pack.py`): change a role,
-delete a wrong box or draw a missing one. The tool records the time per image and the number of edits, for this
-report.
+**Test images.** An AI assistant looked at all 300 first and pre-corrected them: 502 role changes and 57 deleted boxes,
+across 230 images. A person then went through every image in a browser tool (`tools/annotation/make_role_pack.py`), drew
+missing people and changed 61 images. 161 images took under 2 s each, and people in the crowd were handled
+inconsistently: some deleted, some kept as *other*.
 
 | statistic | value |
 |---|---|
-| images (train / val / test) | TBD / TBD / TBD |
-| boxes per role | TBD |
-| test images corrected by a person | TBD |
-| mean edits per image · mean time per image | TBD · TBD |
+| images (train / val / test) | 1,890 / 450 / 300 |
+| train boxes: striker / non-striker / wicketkeeper / umpire / other | 1,198 / 1,032 / 1,124 / 924 / 4,855 |
+| test boxes: striker / non-striker / wicketkeeper / umpire / other | 218 / 180 / 192 / 154 / 607 |
+| test images checked by a person, after AI pre-correction | 300 |
+| test, by the person: mean edits per image · time per image (mean / median) | 0.76 · 6.1 s / 1.7 s |
 
-**Tracking ground truth** comes from 2–3 short test clips (`tools/annotation/make_track_pack.py`).
+**Tracking ground truth** comes from three short test clips (`tools/annotation/make_track_pack.py`): 440 frames, 972 boxes
+and 27 people.
 
 - To limit bias towards the tracker being evaluated, the clips are pre-labelled with a *different*
   detector and tracker (YOLO11x + ByteTrack).
-- The IDs are then corrected on every *n*-th frame. Re-numbering a box applies to that track in all later
+- The IDs are then corrected on every 3rd frame. Re-numbering a box applies to that track in all later
   frames, so one ID switch is fixed with one edit. An AI assistant proposed the corrections and a person checked
   them; one of the three clips (`engw_nzw_t20i`) was saved with its pre-labels unchanged.
 
 **Segmentation ground truth.** A person marks the release of every live delivery in one 10-minute span from the
 middle of each test match (`tools/annotation/make_delivery_marker.py`).
 
-### 3.5 Camera-view labels (AI-assisted, not human)
+- An AI assistant first scanned still frames of each span and listed where the live deliveries and replays were. The
+  reviewer then pressed the key for every release. A delivery missed in that scan could also be missing here.
+- The 132 marks are very uneven: `bbl15_heat_scorchers` 86 (a fast-cut highlights video), `engw_nzw_t20i` 16,
+  `eng_pak_t20i` 14, `wi_pak_t20i_2025` 12, `nz_sl_t20i3_2023` 3 and `mlc26_wf_miny` 1. One match dominates the pooled score,
+  so results are also given per match.
 
-The view classifier (§4.1) was trained on `data/labels/views.csv`: 7,639 frames from the 26 train and val
-matches, sampled up to 300 per match. **Test matches were not used.**
+### 3.5 Camera-view labels (AI-made)
+
+The view classifier (§4.1) was trained on `data/labels/views.csv`: 7,639 frames from the 26 round-1 train and
+val matches, sampled up to 300 per match. **Test matches were not used.**
 
 **These labels were made with AI help, not by a person.** The method was:
 
@@ -312,7 +348,7 @@ In total, 7,459 frames were labelled through their cluster and 180 individually.
 | replay | 226 |
 
 The view classifier's validation score therefore measures agreement with AI-made labels, not accuracy against a
-person. It is reported as such. Its effect on the end task is measured on human ground truth, through
+person. It is reported as such. Its effect on the end task is measured on releases marked by a person, through
 delivery-segmentation recall and precision on test matches (§5.1).
 
 ### 3.6 Considered, not used
@@ -323,6 +359,8 @@ delivery-segmentation recall and precision on test matches (§5.1).
   see §9.
 - **FPV Shot Detection** (Abbas et al.), the **Roboflow umpire-action set** and **`rokmr/cricket-shot`**. The download
   script can fetch them, but no model is trained on them.
+- **CricBench** and **Cricket_Delivery_Videos** (Hugging Face), checked as a source of leg byes. CricBench is one match
+  with 6 leg byes, 3 of them verified. The other has no leg-bye or wide labels.
 
 ## 4. Models
 
@@ -502,7 +540,7 @@ leg bye; four → four; six → six. Wickets and no-balls are not output classes
 
 ## 5. Experiments
 
-All results are on test matches against human-verified labels, as mean ± std over 3 seeds where models are
+All results are on test matches, against the person-checked, AI-assisted labels of §3.3 and §3.4, as mean ± std over 3 seeds where models are
 trained.
 
 ### 5.1 Delivery segmentation
@@ -648,9 +686,10 @@ Failure cases to check, and to describe where they occur:
     the alignment slips or the window is a replay.
   - Videos whose score bug could not be read give no training labels: 8 of the 21
     train videos, including all BBL ones and the one MLC match. Training data therefore covers fewer broadcasters than §3.1.
-  - Test metrics use human labels only, but training noise remains. Validation labels are also partly weak, so
-    model selection and fusion are tuned partly on weak labels.
-- **The verified test set over-represents events.** It holds every weak-labelled event window but only a 25%
+  - Validation labels are partly unchecked Cricsheet labels too, so model selection and fusion rest partly on them.
+- **The test labels were not made blind.** One person checked them all, but most outcomes, roles and track IDs were first
+  suggested by an AI assistant (§3.3, §3.4). There was no second reviewer, so the label error rate is not known.
+- **The test set over-represents events.** It holds every weak-labelled event window but only a 25%
   sample of the others. Per-class precision and recall are valid on it, but overall accuracy and the precision of
   rare classes would be lower on a full match, where normal deliveries dominate. An event the weak labeller
   missed is only reviewed if it falls in the 25% sample.
@@ -679,7 +718,7 @@ Failure cases to check, and to describe where they occur:
 | Labels from score-bug changes alone dropped | reviewers agreed with 20 of 62 | — |
 | Umpire-signal loss: zero weight for classes with no training windows | the absent *out* and *no-ball* classes had the largest weights and, through label smoothing, dominated the loss | val gesture macro-F1 0.08 → 0.48 (best seed; same training labels, though the val labels also gained human checks in between) |
 | Fusion rule chosen by leave-one-match-out, not a class-balanced logistic regression | balancing turned 11 val leg byes into about 120 predictions | val macro-F1 0.52 → 0.64 (video alone, before the signal model was fixed) |
-| Test labels restricted to human-verified ones | so metrics never rest on weak labels | — |
+| Test labels restricted to reviewed ones | so metrics never rest on unchecked weak labels | — |
 
 **Engineering** (from `docs/DEVLOG.md`):
 
@@ -700,7 +739,7 @@ Failure cases to check, and to describe where they occur:
   - running the detector only inside delivery windows, which the pipeline already supports;
   - a lighter video backbone (X3D-S or a distilled VideoMAE);
   - a commercially licensed video backbone, since the VideoMAE checkpoint used here is CC-BY-NC-4.0.
-- **More human verification**, especially of leg byes and of the view labels.
+- **Independent, blind labelling** of the test set by a second person, and checks of leg byes and view labels.
 
 ## 11. Acknowledgements and references
 

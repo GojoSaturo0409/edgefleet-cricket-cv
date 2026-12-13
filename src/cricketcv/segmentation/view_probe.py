@@ -1,7 +1,7 @@
 """DINOv2 linear-probe view classifier (M2 upgrade over the colour heuristic).
 
 Frozen `facebook/dinov2-small` CLS + mean-patch features (768-d) -> logistic-regression head over VIEWS.
-Training: `scripts/train_view_probe.py` on human-labelled frames (+ high-confidence heuristic pseudo-labels).
+Training: `scripts/train_view_probe.py` on AI-labelled frames (data/labels/views.csv; see data/README.md).
 The head is stored as a small torch checkpoint {"W", "b", "mu", "sd", "views", "backbone"}.
 """
 from __future__ import annotations

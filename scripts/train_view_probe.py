@@ -2,7 +2,7 @@
 """Train the DINOv2 linear-probe view classifier.
 
 Labels (frame-level), concatenated:
-  * human labels   --labels CSV with columns match_id,frame,view   (from tools/annotation review packs)
+  * reviewed labels  --labels CSV with columns match_id,frame,view   (from tools/annotation review packs)
   * pseudo labels  heuristic views from the segmentation cache ($DATA/seg/<match>.json): the middle frames of
                    long, confidently-labelled shots (view_conf >= --min-conf). Used for TRAIN matches only.
 Model selection (C) on VAL matches; human labels are preferred for val, pseudo-labels are the fallback (and the

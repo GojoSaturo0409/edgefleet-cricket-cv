@@ -9,41 +9,67 @@ End-to-end cricket broadcast analysis. Input a raw match video; the pipeline ret
 > Research / assessment use only. Raw broadcast footage is **not** redistributed. The repo lists videos by URL
 > (`data/sources.csv`) and contains only our labels, derived annotations and short processed demo clips.
 
-<!-- RESULTS: filled from eval/*.json at M5 -->
-## Results (test matches only, split by match)
+## Results
 
+Measured on 6 test matches that were never used for training or for choosing models. Most test labels were
+**suggested by an AI assistant and then checked by a person**; they were not labelled blind
+([how the labels were made](data/README.md#4-how-the-labels-were-made)).
+
+<!-- OUTCOME ROWS: round-1 models. Re-check against eval/RESULTS.md after the final fuse/eval run, then delete this comment. -->
 | component | metric | value |
 |---|---|---|
-| delivery outcome (5-class) | macro-F1 / accuracy / ECE | _pending_ |
-| delivery outcome (3-class: wide / leg bye / boundary + normal) | macro-F1 | _pending_ |
-| delivery segmentation | recall / precision | _pending_ |
-| role detector (YOLO11m fine-tuned) | mAP@50 / mAP@50-95 | _pending_ |
-| role refinement (det → +geometry → +temporal) | macro-F1 over roles | _pending_ |
-| tracking (BoT-SORT + ReID) | IDF1 / MOTA / ID switches | _pending_ |
+| delivery outcome, 5 classes (406 deliveries) | macro-F1, mean ± std of 3 seeds | 0.716 ± 0.020 |
+| | shipped model: macro-F1 / accuracy / ECE | 0.743 / 0.884 / 0.046 |
+| delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1, mean ± std · shipped model | 0.686 ± 0.022 · 0.717 |
+| delivery detection, 5 full matches | recall | 44 of 46 |
+| delivery detection, fast-cut highlights video | recall | 44 of 86 |
+| delivery detection, all 6 | precision | 0.822 |
+| role detector (YOLO11m, fine-tuned), 300 images | mAP@50 / mAP@50-95 | 0.842 / 0.761 |
+| role refinement (detector → + track vote and one-per-role assignment) | macro-F1, 4 roles, 60 **validation** images | 0.882 → 0.916 |
+| tracking (BoT-SORT + ReID), 3 clips | IDF1 / MOTA / ID switches | 0.641 / 0.680 / 30 |
 
-Demo videos (all from **test** matches): `samples/videos/demo_wide.mp4`, `demo_legbye.mp4`, `demo_four.mp4`,
-`demo_six.mp4` and `demo_full_over.mp4`.
+| outcome | precision | recall | F1 | test deliveries |
+|---|---|---|---|---|
+| normal | 0.86 | 0.98 | 0.92 | 218 |
+| wide | 1.00 | 0.74 | 0.85 | 35 |
+| **leg bye** | 0.50 | 0.13 | **0.20** | **8** |
+| four | 0.89 | 0.81 | 0.85 | 101 |
+| six | 1.00 | 0.82 | 0.90 | 44 |
+
+**Known weak spots**
+
+* **Leg bye is not solved.** The model finds 1 of 8. Examples are rare, and the cues that decide it are rarely visible.
+* **Fast-cut highlights lose about half their deliveries**, probably because of the rule that stops replays counting twice.
+* **The umpire-signal stream adds almost nothing** to the video model (0.716 against 0.714).
+* **The stock COCO detector tracks better** (IDF1 0.688, MOTA 0.790) but has no cricket roles. The tracking labels were
+  pre-labelled with a COCO model, which probably favours it.
+* The test set holds more events than a real match, so accuracy on a full match would differ.
+
+The [technical report](docs/technical_report.md) has the ablations, the failed experiments and the limitations.
+
+**Demo videos** (all from test matches): _pending_
 
 ## Quick start
 
 ```bash
 conda env create -f environment.yml && conda activate cricketcv
-bash scripts/download_weights.sh                       # our fine-tuned weights (GitHub release)
-bash scripts/download_pretrained.sh                    # third-party starting weights (COCO YOLO11, ...)
+bash scripts/download_weights.sh                       # our trained weights (GitHub release) -> weights/
 python scripts/infer.py --video in.mp4 --out out/      # -> out/{output.mp4, frames.jsonl, frames.csv, events.json}
 python scripts/infer.py --video in.mp4 --out out/ --start 600 --duration 120   # a segment only
 ```
 
-Any config key can be overridden on the command line, e.g. `device=cpu` or `detection.weights=...`. See
-`configs/infer.yaml`.
+* Needs a CUDA 12 GPU; add `device=cpu` to run without one, much more slowly. On an RTX 2080 Ti it ran at 0.7 to 1.4
+  times real-time speed on five test videos, so a 3-hour match takes about 2 to 4.5 hours.
+* If our weights are missing, the run stops and says so. The pose and DINOv2 models download themselves on first use.
+* Any key in `configs/infer.yaml` can be overridden on the command line, e.g. `render.enabled=false`.
 
 ## How it works
 
 ```
 video ─► [A] shot cuts + view classifier ─► delivery windows (FPV shot + ≤12 s follow-up)
           │
-          ├─► [B] YOLO11 role detector ─► BoT-SORT (+ReID, reset per shot) ─► [B3] pitch-geometry prior
-          │        × detector probs ─► per-track vote ─► Hungarian (1 striker, 1 non-striker, 1 keeper, ≤2 umpires)
+          ├─► [B] YOLO11 role detector ─► BoT-SORT (+ReID, reset per shot) ─► [B3] per-track role vote
+          │        ─► Hungarian assignment (1 striker, 1 non-striker, 1 keeper, ≤2 umpires)
           │
           └─► [C] per window: C1 VideoMAE-B (FPV + follow-up frames, score bug masked)
                               C2 umpire-signal stream (pose keypoints ─► BiGRU / rule baseline)
@@ -53,21 +79,23 @@ video ─► [A] shot cuts + view classifier ─► delivery windows (FPV shot +
 
 The outcome is often decided *after* the bowler's-end shot: the umpire signals on a close-up, or the ball
 reaches the rope on a wide view. So we classify a **delivery window** rather than a fixed set of frames. The score
-bug is used **only to build weak labels**. It is blacked out in every model input, and an ablation shows what
-happens if it is not.
+bug is used **only to build weak labels** and is blacked out in the outcome models' input. A model trained without
+the blackout did no better (0.695, one seed, against 0.714), so reading the score is not what drives the results.
+
+We also built a pitch-geometry prior for the roles. The stock detector needs it, because it only knows "person". With our
+fine-tuned detector it **lowers** role F1 (0.882 → 0.788 on validation), so it is off by default.
 
 ## Data
 
-The full card is in [`data/README.md`](data/README.md).
+The full card, including exactly who or what made each label, is in [`data/README.md`](data/README.md).
 
-* 32 official-channel videos, about 89 h in total, split **by match** into 21 train, 5 val and 6 test matches.
-* **Weak labels** come from two independent sources:
-  * the score bug, located automatically and read by EasyOCR, giving run, ball and wicket deltas between deliveries;
-  * **Cricsheet** ball-by-ball data, aligned by pre-delivery (runs, wickets, legal balls) state. Where a video's
-    metadata is ambiguous, the correct Cricsheet match is chosen by how well its states align with the OCR.
-* **Human verification** happens in browser tools under `tools/annotation/`: delivery review, role-box correction,
-  track-ID correction and delivery-release marking. Weak-vs-human agreement is reported.
-* Test metrics use **human-verified labels only**.
+* **58 videos from official channels**, about 208 h, split **by match**: 47 train, 5 validation, 6 test. 26 of the train
+  videos were added in a second round.
+* **Training labels are automatic.** The score bug is read with EasyOCR and aligned to
+  [Cricsheet](https://cricsheet.org) ball-by-ball records. A reviewer agreed with 324 of 345 such labels on validation (94%).
+* **Validation and test labels were reviewed by a person**: 399 and 523 clips. On test, AI suggestions were shown for
+  462 clips and 459 of them were kept, so the remaining error rate is not known.
+* **Role boxes, track IDs and delivery marks** on test were prepared with AI help and then checked by a person.
 
 ## Repo map
 
@@ -95,11 +123,12 @@ Individual steps also run locally, each with a YAML config plus `key=value` over
 ```bash
 python scripts/autolabel_events.py --match <id> --data $DATA --cricsheet $DATA/public/cricsheet
 python scripts/build_labels.py --data $DATA
-python scripts/train_detector.py --config configs/detector.yaml model=yolo11m.pt imgsz=1280
+python scripts/train_detector.py --config configs/detector.yaml model=yolo11m.pt imgsz=960
 python scripts/train_video.py --labels $DATA/labels/windows_all.csv --data $DATA --out runs/video/seed0 seed=0
 python scripts/train_pose.py --data $DATA --labels $DATA/labels/windows_all.csv --out runs/pose/seed0 seed=0
 python scripts/eval_activity.py --video runs/video/seed{0,1,2} --pose runs/pose/seed{0,1,2} --truth $DATA/labels/windows.csv
-python scripts/eval_roles.py --data $DATA --tag finetuned detection.weights=weights/role_detector.pt detection.role_classes=true
+python scripts/eval_detector.py --data $DATA --weights weights/role_detector.pt --imgsz 960
+python scripts/eval_roles.py --data $DATA --tag finetuned
 python scripts/eval_tracking.py --data $DATA
 python scripts/eval_segmentation.py --data $DATA
 ```
@@ -108,11 +137,14 @@ python scripts/eval_segmentation.py --data $DATA
 
 * Footage: official channel uploads, listed in `data/sources.csv`, used for research and assessment only.
 * [Cricsheet](https://cricsheet.org) ball-by-ball data (ODC-BY).
-* SNOW umpire pose dataset (Ravi et al., 2018).
+* SNOW umpire pose dataset (Ravi et al., 2018). Published without a licence file; used for research, with citation.
 * Ultralytics YOLO11 (AGPL-3.0).
 * VideoMAE (MCG-NJU), checkpoint licensed CC-BY-NC-4.0 (non-commercial).
-* DINOv2 (Meta).
-* EasyOCR.
-* BoT-SORT.
+* DINOv2 (Meta, Apache-2.0).
+* EasyOCR (Apache-2.0).
+* BoT-SORT (Aharon et al., 2022), through Ultralytics.
+* An AI assistant suggested or pre-corrected many of the labels; see [`data/README.md`](data/README.md#4-how-the-labels-were-made).
+
+The VideoMAE checkpoint is non-commercial, so the trained outcome model is too.
 
 Full references are in `docs/technical_report.md`.

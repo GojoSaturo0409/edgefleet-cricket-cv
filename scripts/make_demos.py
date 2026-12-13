@@ -2,7 +2,7 @@
 """Pick and cut the demo videos (samples/videos/demo_*.mp4) from TEST-split inference runs.
 
 For each scenario (wide, leg_bye, boundary_four, boundary_six) choose the delivery that is (1) from a test match,
-(2) correctly predicted according to the human-verified label (data/labels/verified/*.csv) when one exists,
+(2) correctly predicted according to the person-checked label (data/labels/verified/*.csv) when one exists,
 (3) highest outcome_conf. Cut [start - pre, end + post] (+ the banner) from output.mp4, re-encode to 720p-ish
 H.264 under the size cap. Also cut demo_full_over.mp4: the longest run of >= 6 consecutive deliveries.
 Writes samples/videos/demos.json describing every pick (match, times, predicted vs verified label) for the README.

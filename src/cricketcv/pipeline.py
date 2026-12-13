@@ -308,7 +308,7 @@ def check_weights(cfg) -> None:
     """Fail before the slow passes, with the fix in the message, if one of our trained models is missing."""
     d, a = cfg.detection, cfg.activity
     need = [d.weights if d.role_classes else None, a.gesture_model if a.gesture == "learned" else None, a.video_model,
-            a.fusion_model]
+            a.fusion_model, cfg.segmentation.view_probe_weights if cfg.segmentation.view_classifier == "probe" else None]
     missing = [str(w) for w in need if w and not Path(w).exists()]
     if missing:
         raise FileNotFoundError(f"missing trained weights: {', '.join(missing)}. Run: bash scripts/download_weights.sh")

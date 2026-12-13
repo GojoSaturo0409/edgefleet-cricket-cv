@@ -70,3 +70,5 @@ development" section is built from this file.
 - `promote_round.py`: round 2 must raise val macro-F1 and may not lower normal, wide, four or six by more than 0.02. Set before
   round 2 finished training. Tightened at about 11:15, also before it finished (per-epoch val scores had been seen): the mean gain must be
   at least 0.02, about the spread between round-1 seeds, so a tie keeps round 1.
+- README, dataset card and report §3 rewritten: both data rounds, real counts, and who or what made each label (automatic, AI-suggested,
+  person-checked). `download_weights.sh` now fails if any file is missing, and `infer.py` also stops if the view classifier is missing.

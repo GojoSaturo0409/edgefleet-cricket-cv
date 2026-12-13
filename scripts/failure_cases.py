@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Most confident wrong outcomes on human-verified TEST deliveries -> eval/failure_cases/*.jpg + README.md.
+"""Most confident wrong outcomes on person-checked TEST deliveries -> eval/failure_cases/*.jpg + README.md.
 
 Each image shows four moments of the delivery. Explanations are left for a person to write.
 python scripts/failure_cases.py --data $DATA --runs $RUNS/infer_test/final [--n 10]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Merge weak and human-verified delivery labels into one training table -> $DATA/labels/windows.csv.
+"""Merge weak and person-checked delivery labels into one training table -> $DATA/labels/windows.csv.
 
 Priority per window (key = match_id + start_frame, stable across re-runs of the same segmentation):
   1. human     data/labels/verified/*.csv (review packs). `not_delivery` windows are dropped.

@@ -139,11 +139,11 @@ def main() -> None:
               if r["split"] == "val" and r["label_source"] == "human"}
         val_fix = {k: v for k, v in hv.items() if v in OUTCOMES}
         kept = {(r["match_id"], r["delivery_id"]) for r in T if r["split"] == "val"}
-        print(f"human-verified windows: test {len(truth)}, val {len(hv)}")
+        print(f"person-checked windows: test {len(truth)}, val {len(hv)}")
         if a.weak_test:
             truth = None
         elif not truth:
-            sys.exit("no human-verified test windows in --truth")
+            sys.exit("no person-checked test windows in --truth")
     a.out.mkdir(parents=True, exist_ok=True)
     rows, final = [], None
     n_seeds = max(len(a.video), len(a.pose), 1)

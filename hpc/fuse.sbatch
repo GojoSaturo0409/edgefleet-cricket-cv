@@ -9,7 +9,7 @@
 #SBATCH --time=01:00:00
 # Publish the trained models to $ROOT/models and fit the video+pose fusion on VAL.
 #   TAG=provisional  human val labels if they are in (fusion choice), weak test labels; metrics go to $RUNS/eval_provisional and must not be reported
-#   TAG=final        human-verified val and test labels; metrics go to eval/
+#   TAG=final        person-checked val and test labels; metrics go to eval/
 set -euo pipefail
 source "$HOME/edgefleet/repo/hpc/common.sh"
 activate_env

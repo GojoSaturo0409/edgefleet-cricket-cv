@@ -1,5 +1,5 @@
 #!/usr/bin/env python
-"""Role-refinement ablation on human-verified TEST frames -> eval/role_ablation.csv (+ eval/role_metrics_<tag>.json).
+"""Role-refinement ablation on person-checked TEST frames -> eval/role_ablation.csv (+ eval/role_metrics_<tag>.json).
 
 Ground truth: $DATA/persons/labels/test/<match>_<frame>.txt for frames listed in $DATA/persons/verified.txt
 (corrected in tools/annotation/make_role_pack.py). For every GT frame we re-run detection+tracking over its shot
