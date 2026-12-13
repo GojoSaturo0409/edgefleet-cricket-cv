@@ -578,7 +578,8 @@ FPV shot* criterion instead, which also checks that the right shot starts the wi
 | **macro** | 0.849 | 0.696 | **0.743** | 406 |
 
 Confusion matrices (5-class and 3-class): `eval/confusion_5class.png`, `eval/confusion_3class.png`.
-Calibration (ECE): 0.046.
+Calibration (ECE): 0.046. With this few rare events the macro-F1 is uncertain: its 95% bootstrap interval over the 406 deliveries is
+**0.68 to 0.82**.
 
 ![Confusion matrix, 5 classes](../eval/confusion_5class.png)
 
@@ -632,6 +633,17 @@ rounds had scores: the stage ships only if val macro-F1 rises by at least 0.02 a
 This is still a result on 14 leg byes. On test the final system finds 1 of 8, so
 **leg bye is not solved**. Windows can stop before the batters have finished running, so the shipped version lets the clip run on
 to the next ball (at most 12 s).
+
+**Also checked on validation, not used.** Macro-F1 with the fusion in place:
+
+| variant | macro-F1 | wide F1 | four F1 |
+|---|---|---|---|
+| main model with the second look, our shipped seed | 0.813 | 0.94 | 0.76 |
+| average of the three main seeds, with the second look | 0.791 | 0.91 | 0.78 |
+| average of all nine models from three rounds, with the second look | 0.790 | 0.86 | 0.80 |
+| longer-clip models as the main model, mean of three seeds | 0.776 | 0.78 | 0.81 |
+
+Averaging models does not help. Longer clips are better for fours and worse for wides.
 
 Class-balanced sampling is used in all our video training. We did not run a version without it, so we make no claim
 about its effect.
