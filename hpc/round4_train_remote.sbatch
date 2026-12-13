@@ -5,8 +5,8 @@
 #SBATCH --qos=medium
 #SBATCH --gres=gpu:1
 #SBATCH --array=0-2
-#SBATCH --cpus-per-task=5
-#SBATCH --mem-per-cpu=4000
+#SBATCH --cpus-per-task=6
+#SBATCH --mem-per-cpu=3000
 #SBATCH --time=04:00:00
 set -e
 R=/scratch/rahulsingal/edgefleet; O=/scratch/$USER/edgefleet_cricket; T=/scratch/${SRC_USER:-$USER}/edgefleet_cricket/r4_train; S=$SLURM_ARRAY_TASK_ID; J=$O/job_$SLURM_JOB_ID; mkdir -p $O/r4x $J

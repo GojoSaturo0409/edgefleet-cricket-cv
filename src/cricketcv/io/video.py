@@ -109,7 +109,8 @@ def join_videos(parts: list[Path], out: Path, audio_src: str | Path | None = Non
     lst.write_text("".join(f"file '{Path(p).resolve()}'\n" for p in parts))
     cmd = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst)]
     if audio_src and has_audio(audio_src):
-        cmd += ["-i", str(audio_src), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-shortest"]
+        cmd += ["-i", str(audio_src), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy",
+                "-c:a", "copy" if audio_codec(audio_src) == "aac" else "aac", "-shortest"]   # re-encoding 3 h of sound takes minutes
     else:
         cmd += ["-map", "0:v:0", "-c", "copy"]
     subprocess.run([*cmd, "-movflags", "+faststart", str(out)], check=True)
@@ -117,13 +118,15 @@ def join_videos(parts: list[Path], out: Path, audio_src: str | Path | None = Non
     return Path(out)
 
 
+def audio_codec(path: str | Path) -> str:
+    """Codec name of the first audio stream, "" if there is none."""
+    r = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name", "-of", "csv=p=0",
+                        str(path)], capture_output=True, text=True)
+    return (r.stdout.split() or [""])[0].strip(",")
+
+
 def has_audio(path: str | Path) -> bool:
-    out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
-                          "-of", "json", str(path)], capture_output=True, text=True)
-    try:
-        return bool(json.loads(out.stdout).get("streams"))
-    except json.JSONDecodeError:
-        return False
+    return bool(audio_codec(path))
 
 
 def cut_clip(src: str | Path, dst: str | Path, start_s: float, dur_s: float) -> Path:
