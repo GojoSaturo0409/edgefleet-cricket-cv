@@ -774,7 +774,7 @@ One RTX 2080 Ti, per-pass speed in frames per second (`eval/runtime.json`). Pass
 | `wi_pak_t20i_2025` | 204 | 752 | 16.8 | 149 | 127 | 1.61 |
 
 Pass 2 is the bottleneck. These runs shared their node with training jobs, so they are not best-case timings. Without a GPU it also works, from a fresh clone with
-`device=cpu`: a 24 s clip with one ball took 71 s on 8 CPU cores, with pass 2 at 1.8 frames per second.
+`device=cpu`: a 24 s clip with one ball took about 3 minutes on a desktop CPU, half of it for the outcome step.
 
 ## 6. Qualitative results and failure analysis
 
