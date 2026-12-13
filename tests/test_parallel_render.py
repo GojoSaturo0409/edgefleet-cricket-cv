@@ -42,3 +42,24 @@ def test_parallel_render_matches_serial(tmp_path):
     assert out[1][:2] == out[4][:2]
     assert len(out[1][2]) == len(out[4][2]) == 400
     assert max(np.abs(a - b).mean() for a, b in zip(out[1][2], out[4][2])) < 2.5   # same frames, encoded separately
+
+
+def test_clip_store_reads_ahead_and_once(tmp_path, monkeypatch):
+    from cricketcv.activity import video_model as vm
+
+    src = tmp_path / "v.mp4"
+    w = FFmpegWriter(src, 64, 48, 25.0)
+    for i in range(60):
+        w.write(np.full((48, 64, 3), 4 * i, np.uint8))
+    w.close()
+    clips = [(str(src), np.arange(k, k + 4), None, 32) for k in range(0, 48, 4)]
+    want = [vm.load_frames(*c) for c in clips]
+    for n in (1, 2):
+        s = vm.ClipStore(n)
+        s.prefetch(clips)
+        assert all(np.array_equal(s.get(*c), x) for c, x in zip(clips, want))
+        s.close()
+    s, calls = vm.ClipStore(), []
+    monkeypatch.setattr(vm, "load_frames", lambda *c: calls.append(1) or want[0])
+    s.get(*clips[0]), s.get(*clips[0])
+    assert len(calls) == 1

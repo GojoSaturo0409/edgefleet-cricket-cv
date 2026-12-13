@@ -196,7 +196,7 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
     """next_start: {delivery_id: start of the following window}, needed only when `wins` is a subset of the video's windows."""
     video_model = None
     if cfg.activity.video_model:
-        from cricketcv.activity.video_model import VideoOutcomeModel, close_reader
+        from cricketcv.activity.video_model import ClipStore, VideoOutcomeModel
 
         video_model = VideoOutcomeModel(cfg.activity.video_model, cfg.device)
     gesture = None
@@ -217,6 +217,20 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
         from cricketcv.activity.video_model import LegByeModel
 
         leg_bye = LegByeModel(cfg.activity.leg_bye_model, cfg.device)
+    after = [next_start.get(w.delivery_id) if next_start is not None else wins[n + 1].start if n + 1 < len(wins) else None
+             for n, w in enumerate(wins)]
+    if video_model:
+        # each reader can hold ~3 GB on a long match, hence at most 4
+        store = video_model.clips = ClipStore(min(4, int(cfg.render.get("workers", 1))))
+        clips = []
+        if leg_bye:
+            for m in leg_bye.models:
+                m.clips, m._box_cache = store, video_model._box_cache
+        for w, nxt in zip(wins, after):
+            clips.append(video_model.clip(info.path, w.start, w.end, w.fpv_end))
+            if leg_bye:
+                clips.append(leg_bye.models[0].clip(info.path, w.start, leg_bye.end(w.start, w.end, nxt, info.fps), w.fpv_end))
+        store.prefetch(clips)
     out = []
     for n, w in enumerate(wins):
         seq = pose["seq"][w.delivery_id]
@@ -229,8 +243,7 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
         outcome, conf, p = combine(pose_p, video_p, fusion, cfg.activity.min_signal_conf)
         second = None
         if leg_bye and outcome == "normal" and int(np.argmax(p)) == OUTCOMES.index("normal"):
-            nxt = next_start.get(w.delivery_id) if next_start is not None else wins[n + 1].start if n + 1 < len(wins) else None
-            second = leg_bye.p_leg_bye(info.path, w.start, w.end, w.fpv_end, nxt, info.fps)
+            second = leg_bye.p_leg_bye(info.path, w.start, w.end, w.fpv_end, after[n], info.fps)
             p = leg_bye_stage(p, second, leg_bye.threshold)
             outcome, conf = OUTCOMES[int(np.argmax(p))], float(p.max())
         sig_frame = pose["frames"][w.delivery_id][sig_idx] if sig_idx is not None else None
@@ -249,7 +262,7 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
             "umpire_signal_frame": None if sig_frame is None else int(sig_frame),
         })
     if video_model:
-        close_reader()  # decord holds gigabytes after a long match; the export pass needs none of it
+        store.close()  # decord holds gigabytes after a long match; the export pass needs none of it
     return out
 
 

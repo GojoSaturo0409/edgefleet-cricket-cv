@@ -86,6 +86,49 @@ def load_frames(video: str | Path, idx: np.ndarray, box: tuple[int, int, int, in
     return mask_resize(read_frames(video, idx), box, size)
 
 
+class ClipStore:
+    """Model clips of one video: a clip used by several models is decoded once, and upcoming clips are decoded ahead in
+    `workers` processes. Same frames as load_frames."""
+
+    def __init__(self, workers: int = 1, keep: int = 4):
+        self.workers, self.keep = workers, keep
+        self.recent: dict = {}
+        self.ahead: dict = {}
+        self.pool = None
+
+    @staticmethod
+    def key(video, idx, box, size) -> tuple:
+        return str(video), tuple(int(i) for i in idx), box, size
+
+    def prefetch(self, clips: list[tuple]) -> None:
+        """clips: (video, idx, box, size) in the order they will be needed."""
+        if self.workers <= 1 or len(clips) < 2 * self.workers:
+            return
+        import multiprocessing as mp
+
+        self.pool = mp.get_context("spawn").Pool(self.workers)   # CUDA is in use here: no fork
+        for c in clips:
+            k = self.key(*c)
+            if k not in self.ahead:
+                self.ahead[k] = self.pool.apply_async(load_frames, c)
+
+    def get(self, video, idx, box, size) -> np.ndarray:
+        k = self.key(video, idx, box, size)
+        if k not in self.recent:
+            job = self.ahead.pop(k, None)
+            self.recent[k] = load_frames(video, idx, box, size) if job is None else job.get(timeout=600)
+            while len(self.recent) > self.keep:
+                self.recent.pop(next(iter(self.recent)))
+        return self.recent[k]
+
+    def close(self) -> None:
+        if self.pool:
+            self.pool.terminate()
+            self.pool.join()
+        self.pool, self.recent, self.ahead = None, {}, {}
+        close_reader()
+
+
 def to_tensor(clip: np.ndarray):
     """uint8 (T,H,W,3) -> float tensor (T,3,H,W) normalised (VideoMAE expects (B,T,C,H,W))."""
     import torch
@@ -113,9 +156,11 @@ class LegByeModel:
             m._box_cache = self.models[0]._box_cache
         self.threshold = float(self.meta["threshold"])
 
+    def end(self, start: int, end: int, next_start: int | None, fps: float) -> int:
+        return clip_end(start, end, next_start, fps) if self.meta["extend_clip"] else end
+
     def p_leg_bye(self, video: str, start: int, end: int, fpv_end: int, next_start: int | None, fps: float) -> float:
-        if self.meta["extend_clip"]:
-            end = clip_end(start, end, next_start, fps)
+        end = self.end(start, end, next_start, fps)
         k = OUTCOMES.index("leg_bye")
         return float(np.mean([m.predict(video, start, end, fpv_end)[k] for m in self.models]))
 
@@ -135,6 +180,7 @@ class VideoOutcomeModel:
         self.device = device
         self.temperature = float(self.meta.get("temperature", 1.0))
         self._box_cache: dict[str, tuple | None] = {}
+        self.clips = ClipStore()
         self.torch = torch
 
     def scorebug(self, video: str) -> tuple | None:
@@ -153,16 +199,19 @@ class VideoOutcomeModel:
             self._box_cache[video] = b.as_tuple() if b else None
         return self._box_cache[video]
 
-    def predict(self, video: str, start: int, end: int, fpv_end: int) -> np.ndarray:
+    def clip(self, video: str, start: int, end: int, fpv_end: int) -> tuple:
+        """(video, frame indices, score-bug box, size) of a window's model input."""
         m = self.meta
-        idx = sample_indices(start, fpv_end, end, m["n_fpv"], m["n_follow"])
-        box = self.scorebug(video) if m.get("mask_scorebug", True) else None
-        x = to_tensor(load_frames(video, idx, box, m["size"]))[None].to(self.device)
+        return (video, sample_indices(start, fpv_end, end, m["n_fpv"], m["n_follow"]),
+                self.scorebug(video) if m.get("mask_scorebug", True) else None, m["size"])
+
+    def predict(self, video: str, start: int, end: int, fpv_end: int) -> np.ndarray:
+        x = to_tensor(self.clips.get(*self.clip(video, start, end, fpv_end)))[None].to(self.device)
         if self.device != "cpu":
             x = x.half()
         with self.torch.no_grad():
             logits = self.model(pixel_values=x).logits.float()[0] / self.temperature
         p = self.torch.softmax(logits, -1).cpu().numpy()
         # model label order -> OUTCOMES order
-        labels = m["labels"]
+        labels = self.meta["labels"]
         return np.array([p[labels.index(o)] if o in labels else 0.0 for o in OUTCOMES])
