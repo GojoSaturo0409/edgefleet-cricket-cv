@@ -187,3 +187,5 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   with (a) `r7`, (b) `r3x` and `r7`, (c) `r7` and `r10`, (d) `r12` when it is done, (e) `r7` and `r12`; `r7`, `r10` and `r12` as the mean of their four shifted clips. Each group of three seeds has the same weight. Then umpire signal^0.5
   and the shipped second look, as now. Each also with a factor on *normal* (0.35 to 2), chosen leave-one-match-out. Reference: the shipped system. Same rule (interval of the gain above zero, no class loses more
   than 0.02), highest macro-F1 wins, same 23:00 limit. The test set is scored once, only for the winner.
+- **22:13, result:** 4,580 balls, 23 matches, shipped system 0.713. Every blend passes: `r7` 0.739, `r3x`+`r7` 0.745, `r7`+`r10` 0.747; with a tuned factor on *normal* 0.743, **0.748** (interval of the gain 0.020 to 0.049) and
+  0.744. All classes rise, wrong fours and sixes most. Chosen: round-1 models + `r3x` + `r7`, *normal* x2. `r12` is out of this choice, decided before any of its scores: its weights could not be packed, uploaded and tested by 23:00.
