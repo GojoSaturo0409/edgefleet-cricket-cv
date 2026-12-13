@@ -133,3 +133,14 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
 - **18:37, choice made.** With all seeds in, two systems beside the default pass the 16:05 rule. The three main models with `r7` as the second look reach val
   macro-F1 0.837 (leg-bye F1 0.52, 6 found and 3 false alarms) against 0.820 for the default, but the 95% interval of the gain is 0.000 to 0.039. It does not
   exclude zero, so the default ships (`scripts/final_choice.py`). `r7` is the best lead for further work.
+- **18:38, test scored once with the shipped system:** macro-F1 0.741, accuracy 0.892 (before: 0.743, 0.884). Leg bye still 1 of 8. So the val gain of 0.03 did not carry over.
+
+**13 Dec, 18:45: more time (system stop moved to 22:30), more matches.** The last choice hung on 14 leg byes in 5 val matches, which is too few. Before any new score:
+- 21 full Caribbean Premier League matches (2019 to 2026, official channel, `cpl_*`) become a **second validation set** (`val2`). No CPL match is in train, val or test.
+  Labels come from Cricsheet, not checked by a person. 11 more West Indies matches (`r6_*`, 10 of them ODIs) go to training.
+- Candidates: the shipped system, the same with `r7` or `r3x` as second look, and one new round `r9` (the `r7` recipe, started from the `r7` models, with the `r6_*` leg byes added).
+- **Rule:** compare on val + val2 together. A candidate replaces the shipped system only if its macro-F1 is higher with a 95% interval above zero (paired bootstrap over
+  matches), and no class loses more than 0.02. The threshold of the second look is chosen leaving one match out. If several pass, the highest wins.
+- The test set has now been scored with this family of models. It plays no part in the choice, and if the system changes both test scores are reported.
+- Umpire image crops (DINOv2 features of person crops at the marked knee taps, logistic regression): average precision 0.63 to 0.67 at telling taps from other crops in unseen
+  training matches, but only 0.08 to 0.14 per ball on val. Not used: too many other poses look like a tap.

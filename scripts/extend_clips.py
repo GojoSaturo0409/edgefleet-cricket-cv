@@ -30,7 +30,7 @@ def main() -> None:
     a = ap.parse_args()
     W = [r for r in csv.DictReader(open(a.data / "labels" / a.labels)) if r["match_id"].startswith(a.only)]
     if a.thin_normals:
-        W = [r for r in W if not (r["match_id"].startswith(("r2_", "r4_")) and r["label"] == "normal"
+        W = [r for r in W if not (r["match_id"].startswith(("r2_", "r4_", "r6_")) and r["label"] == "normal"
                                   and zlib.crc32(f"{r['match_id']}:{r['delivery_id']}".encode()) % 100 >= 35)]
     nxt = {}
     for m in {r["match_id"] for r in W}:
