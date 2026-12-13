@@ -134,5 +134,6 @@ Camera views: `labels/views.csv` holds 7,639 frames from the 26 round-1 train an
 | `labels/verified/` | reviewed val and test outcomes, with the first guess next to each |
 | `labels/role_corrections/` | reviewed test boxes and roles |
 | `labels/gt_tracks/`, `labels/tracks_raw/` | track ground truth as used, and as saved by the tool |
-| `labels/gt_deliveries/` | marked release times, one file per test match |
+| `labels/gt_deliveries/` | marked release times: `<match>.csv` (middle span), `<match>_A.csv` and `_B.csv` (spans at 20% and 75%; times found by a vision model, then all checked by a person) |
+| `labels/legbye_test_times.csv` | 110 balls of the separate leg-bye test: outcome from Cricsheet, times found by a vision model; a person checked the 55 leg byes |
 | `labels/role_boxes_model.csv`, `labels/views.csv` | model-made marks for roles and camera views |

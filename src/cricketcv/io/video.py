@@ -68,6 +68,10 @@ class FrameReader:
         self.idx += 1
         return frame if ok and decode else (np.empty(0) if ok else None)
 
+    def seek(self, idx: int) -> None:
+        self.cap.set(cv2.CAP_PROP_POS_FRAMES, idx)
+        self.idx = idx
+
     def release(self) -> None:
         self.cap.release()
 

@@ -1,9 +1,10 @@
 #!/usr/bin/env python
-"""Separate leg-bye test: balls found by hand in matches that no model was trained on (split legbye_test).
+"""Separate leg-bye test in matches that no model was trained on (split legbye_test).
 
 Every leg bye of 16 West Indies matches, each paired with the nearest ball of the same innings that went for one run off the bat
-(both lists come from Cricsheet; a person found the times and wrote what they saw). Rules, fixed before any score was seen:
-  * truth is what the person saw: "leg_bye" = positive, "bat" = negative. "bye", "unsure" and "not_in_video" are left out and counted;
+(both lists come from Cricsheet). The time of each ball was found automatically by a vision model that could read the
+scoreboard; a person then checked the 55 leg byes. Rules, fixed before any score was seen:
+  * truth is the Cricsheet outcome, confirmed in the video: "leg_bye" = positive, "bat" = negative. "bye", "unsure" and "not_in_video" are left out and counted;
   * the full pipeline runs on its own delivery window for the ball. A ball with no window counts as not found;
   * reported: recall, false-alarm rate on the look-alike balls and their ranges (Wilson 95%), with and without the second stage.
 Nothing is chosen on this set, and it is never pooled with the main test.
@@ -17,6 +18,7 @@ import argparse
 import csv
 import json
 import math
+import pickle
 import sys
 from collections import Counter
 from pathlib import Path
@@ -59,7 +61,14 @@ def run(a) -> None:
     cfg = load_config(str(ROOT / "configs/infer.yaml"), a.overrides)
     video = str(a.data / "raw" / f"{m}.mp4")
     info, use = probe(video), [w for w in wins if w.delivery_id in set(ids)]
-    _, pose, _ = analyse(video, cfg, info, shots, use)
+    cache = a.data / "pose_cache" / f"{m}.pkl"   # the models under test only change what happens after this
+    if cache.exists():
+        pose = pickle.loads(cache.read_bytes())
+    else:
+        cfg.detection.seek_gaps = True
+        _, pose, _ = analyse(video, cfg, info, shots, use)
+        cache.parent.mkdir(exist_ok=True)
+        cache.write_bytes(pickle.dumps(pose))
     D = {d["delivery_id"]: d for d in classify_windows(cfg, info, use, pose, nxt)}
     out = []
     for r, i in zip(rows, ids):

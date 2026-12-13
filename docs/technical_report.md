@@ -36,7 +36,7 @@ under-represented relative to a real match (§3.3, §8).
 |---|---|---|
 | Delivery outcome, 5 classes (normal / wide / leg bye / four / six) | macro-F1 · accuracy · ECE | 0.743 · 0.884 · 0.046 |
 | Delivery outcome, brief's 3 classes (wide / leg bye / boundary) + normal | macro-F1 · accuracy | 0.717 · 0.897 |
-| Delivery segmentation | recall on five full matches · recall on a highlights video · precision (all six) | 0.957 · 0.512 · 0.822 |
+| Delivery segmentation | recall on five full matches · recall on a highlights video · precision (all six) | 0.976 · 0.512 · 0.816 |
 | Role detector (YOLO11m fine-tuned) | mAP@50 · mAP@50-95 | 0.842 · 0.761 |
 | Roles (detector alone → + temporal vote, as shipped) | macro-F1 over the 4 named roles | 0.841 → 0.855 |
 | Tracking (BoT-SORT + ReID) | IDF1 · MOTA · ID switches | 0.641 · 0.680 · 30 |
@@ -321,7 +321,9 @@ middle of each test match (`tools/annotation/make_delivery_marker.py`).
 
 - The annotation model first scanned still frames of each span and listed where the live deliveries and replays were. The
   reviewer then pressed the key for every release. A delivery missed in that scan could also be missing here.
-- The 132 marks are very uneven: `bbl15_heat_scorchers` 86 (a fast-cut highlights video), `engw_nzw_t20i` 16,
+- **Ten more spans** (two per full match, at 20% and 75% of the video) were added later, with 122 marks. A vision model found these release times and
+  a person then checked all of them.
+- The first 132 marks are very uneven: `bbl15_heat_scorchers` 86 (a fast-cut highlights video), `engw_nzw_t20i` 16,
   `eng_pak_t20i` 14, `wi_pak_t20i_2025` 12, `nz_sl_t20i3_2023` 3 and `mlc26_wf_miny` 1. One match dominates the pooled score,
   so results are also given per match.
 
@@ -550,15 +552,18 @@ trained.
 
 | metric | value |
 |---|---|
-| recall, five full matches: marked releases inside a predicted window's FPV part (±1 s) | 44 of 46 (0.957) |
+| recall, five full matches: marked releases inside a predicted window's FPV part (±1 s) | 164 of 168 (0.976) |
 | recall, highlights video | 44 of 86 (0.512) |
-| precision within marked spans, all six | 88 of 107 (0.822) |
+| precision within marked spans, all six | 208 of 255 (0.816) |
 | duplicate windows | 0 |
 | precision from review verdicts (1 − share of windows marked *not a delivery*) | 462 of 523 (0.883) |
 
-- **False alarms come from replays.** 13 of the 19 are in `mlc26_wf_miny`, whose marked span fell in the innings break. The broadcast
+- **Many false alarms are replays.** 13 of the 47 are in the middle span of `mlc26_wf_miny`, whose marked span fell in the innings break. The broadcast
   was replaying the first innings from the bowler's end, and our 8 s rule only catches replays of the ball just bowled.
-- **The full-match recall rests on few balls**, because two of the five spans fell mostly in a break (1 and 3 live balls).
+- **The full-match recall covers 15 ten-minute spans, three per match.** The middle span of each was marked first (44 of 46 balls found).
+  Two of those fell mostly in a break, so we added one span at 20% and one at 75% of each video (120 of 122 found).
+- **The added marks agree with the scorecard.** In the eight added spans with a ball-by-ball scorecard, the number of scorecard balls our
+  alignment placed in the span equals the number of marks, or differs by one. MLC has no scorecard alignment.
 
 The spec's "IoU ≥ 0.5 with the ground-truth window" criterion needs ground-truth window *ends*. These are
 ill-defined, because how long the follow-up runs is a broadcast choice. We use the stricter *release inside the
@@ -764,7 +769,7 @@ model on purpose. The two window problems still count as errors in our scores.
   scores for rare classes come with wide uncertainty. Supports are reported with every number.
 - **Leg bye is not solved.** Examples are scarce and the deciding cues are rarely visible. A lower threshold, a stronger
   umpire signal and a second-stage classifier did not help on validation. A second set of models trained on more matches did (§5.2), but most leg byes are still missed.
-- **Deliveries in fast-cut highlights are missed.** We find 44 of 86 in the highlights test video, against 44 of 46 in the
+- **Deliveries in fast-cut highlights are missed.** We find 44 of 86 in the highlights test video, against 164 of 168 in the
   five full matches. The likely cause is the 8 s minimum gap that stops replays being counted twice. We left it alone, as
   changing it would also move the windows our labels are tied to.
 - **Labels from broadcast cues.**

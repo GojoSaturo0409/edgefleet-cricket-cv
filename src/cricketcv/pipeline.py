@@ -155,7 +155,22 @@ def analyse(video: str, cfg, info, shots, wins) -> tuple[list, dict, dict]:
             refine_shot(shot_buf, mode, cfg.roles.max_umpires)
             shot_buf.clear()
 
+    # jump over long stretches outside the scope instead of grabbing every frame (only a few windows of a match wanted)
+    jump = {}
+    if cfg.detection.get("seek_gaps", False):
+        on = np.flatnonzero(in_scope[:N])
+        for a, b in zip(np.r_[-1, on], np.r_[on, N]):
+            if b - a > 500:
+                jump[int(a) + 1] = int(b)
+    skip_until = 0
     for i in tqdm(range(len(recs)), desc="pass2 analyse", mininterval=10):
+        if i in jump:
+            skip_until = jump[i]
+            if skip_until >= N:
+                break
+            reader.seek(skip_until)
+        if i < skip_until:
+            continue
         frame = reader.read(decode=bool(in_scope[i]))
         if frame is None:
             recs = recs[:i]

@@ -22,9 +22,9 @@ Measured on 6 test matches that were never used for training or for choosing mod
 | delivery outcome, 5 classes (406 deliveries) | macro-F1, mean ± std of 3 seeds | 0.744 ± 0.001 |
 | | shipped model: macro-F1 / accuracy / ECE | 0.743 / 0.884 / 0.046 |
 | delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1, mean ± std · shipped model | 0.722 ± 0.004 · 0.717 |
-| delivery detection, 5 full matches | recall | 44 of 46 |
+| delivery detection, 5 full matches | recall | 164 of 168 (0.976) |
 | delivery detection, fast-cut highlights video | recall | 44 of 86 |
-| delivery detection, all 6 | precision | 0.822 |
+| delivery detection, all 6 | precision | 0.816 |
 | role detector (YOLO11m, fine-tuned), 300 images | mAP@50 / mAP@50-95 | 0.842 / 0.761 |
 | player roles (detector → + track vote and one-per-role assignment), 300 images | macro-F1, 4 named roles | 0.841 → 0.855 |
 | tracking (BoT-SORT + ReID), 3 clips | IDF1 / MOTA / ID switches | 0.641 / 0.680 / 30 |
@@ -149,6 +149,8 @@ python scripts/eval_segmentation.py --data $DATA
 ```
 
 ## Acknowledgements and licences
+
+Our code is released under **[AGPL-3.0](LICENSE)**, as Ultralytics YOLO11 requires.
 
 * Footage: official channel uploads, listed in `data/sources.csv`, used for research and assessment only.
 * [Cricsheet](https://cricsheet.org) ball-by-ball data (ODC-BY).
