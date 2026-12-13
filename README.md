@@ -19,8 +19,8 @@ Measured on 6 test matches that were never used for training or for choosing mod
 
 | component | metric | value |
 |---|---|---|
-| delivery outcome, 5 classes (406 deliveries) | macro-F1 / accuracy / ECE | 0.775 / 0.887 / 0.039 |
-| delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1 / accuracy | 0.756 / 0.899 |
+| delivery outcome, 5 classes (406 deliveries) | macro-F1 / accuracy / ECE | 0.790 / 0.899 / 0.041 |
+| delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1 / accuracy | 0.764 / 0.906 |
 | delivery detection, 5 full matches | recall | 164 of 168 (0.976) |
 | delivery detection, fast-cut highlights video | recall | 44 of 86 |
 | delivery detection, all 6 | precision | 0.816 |
@@ -30,15 +30,15 @@ Measured on 6 test matches that were never used for training or for choosing mod
 
 | outcome | precision | recall | F1 | test deliveries |
 |---|---|---|---|---|
-| normal | 0.87 | 0.97 | 0.92 | 218 |
-| wide | 0.96 | 0.74 | 0.84 | 35 |
+| normal | 0.88 | 0.98 | 0.92 | 218 |
+| wide | 0.96 | 0.77 | 0.86 | 35 |
 | **leg bye** | 0.33 | 0.38 | **0.35** | **8** |
-| four | 0.92 | 0.83 | 0.88 | 101 |
-| six | 0.97 | 0.82 | 0.89 | 44 |
+| four | 0.97 | 0.82 | 0.89 | 101 |
+| six | 0.98 | 0.89 | 0.93 | 44 |
 
 **Known weak spots**
 
-* **Leg bye is not solved.** The system finds 3 of 8 on the test matches, with 6 false alarms, 17 of 71 on the larger validation set, and 25 of 55 in a separate leg-bye test, where it raised no false alarm on 55 similar-looking singles. Examples are rare, and often nothing on screen shows what it was.
+* **Leg bye is not solved.** The system finds 3 of 8 on the test matches, with 6 false alarms, 18 of 71 on the larger validation set, and @LB@ of 55 in a separate leg-bye test, where it raised no false alarm on 55 similar-looking singles. Examples are rare, and often nothing on screen shows what it was.
 * **Fast-cut highlights lose about half their deliveries**, probably because of the rule that stops replays counting twice.
 * **The umpire-signal stream adds almost nothing** to the video model (0.716 against 0.714).
 * **The stock COCO detector tracks better** (IDF1 0.688, MOTA 0.790) but has no cricket roles. The tracking labels were
@@ -84,10 +84,10 @@ video ─► [A] shot cuts + view classifier ─► delivery windows (FPV shot +
           ├─► [B] YOLO11 role detector ─► BoT-SORT (+ReID, reset per shot) ─► [B3] per-track role vote
           │        ─► Hungarian assignment (1 striker, 1 non-striker, 1 keeper, ≤2 umpires)
           │
-          └─► [C] per window: C1 VideoMAE-B (FPV + follow-up frames, score bug masked)
+          └─► [C] per window: C1 nine VideoMAE-B models (FPV + follow-up frames, score bug masked)
                               C2 umpire-signal stream (pose keypoints ─► BiGRU / rule baseline)
                               late fusion (rule chosen on val by leave-one-match-out)
-                              second look at "normal" balls for leg byes (3 VideoMAE models, four shifted clips per ball)
+                              second look at "normal" balls for leg byes (3 of the nine models, four shifted clips per ball)
                                    ─► [D] renderer + JSONL/CSV/events exporters
 ```
 

@@ -2,7 +2,7 @@
 import numpy as np
 
 from cricketcv import OUTCOMES
-from cricketcv.activity.outcome import leg_bye_stage
+from cricketcv.activity.outcome import LogFusion, leg_bye_stage, weighted_lr
 from cricketcv.activity.video_model import clip_end
 
 LB = OUTCOMES.index("leg_bye")
@@ -48,3 +48,11 @@ def test_can_also_correct_a_four_when_allowed():
     assert np.array_equal(leg_bye_stage(p, 0.9, 0.5), p)
     q = leg_bye_stage(p, 0.9, 0.5, ("normal", "boundary_four"))
     assert int(np.argmax(q)) == 2 and abs(q.sum() - 1) < 1e-9
+
+
+def test_normal_factor_is_a_plain_prior_shift():
+    v, g = np.array([[.3, .1, .1, .4, .1]]), np.array([[.2, .2, .2, .2, .2]])
+    x = np.concatenate([v, g], 1)
+    a, b = (LogFusion(weighted_lr(.5, f)).predict_proba(x)[0] for f in (1.0, 2.0))
+    e = a * np.array([2, 1, 1, 1, 1])
+    assert np.allclose(b, e / e.sum())

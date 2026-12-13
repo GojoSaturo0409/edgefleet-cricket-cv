@@ -44,8 +44,9 @@ activity:
   gesture: learned          # learned | rules (baseline)
   gesture_model: ${oc.env:WEIGHTS,weights}/pose_gru   # directory: pose_gru.pt + meta.json
   video_model: ${oc.env:WEIGHTS,weights}/videomae_outcome   # fine-tuned VideoMAE; null = umpire signal only
+  vote_model: ${oc.env:WEIGHTS,weights}/videomae_vote       # more VideoMAE models with an equal vote; null = off
   fusion_model: ${oc.env:WEIGHTS,weights}/fusion.joblib     # how the two streams are combined
-  leg_bye_model: ${oc.env:WEIGHTS,weights}/leg_bye         # second look at "normal" deliveries for leg byes; null = off
+  leg_bye_model: ${oc.env:WEIGHTS,weights}/leg_bye         # vote too, then a second look at "normal" deliveries for leg byes; null = off
   min_signal_conf: 0.0      # off: the averaged models were chosen and tested without it (0.35 with a single model)
   mask_scorebug: true
 

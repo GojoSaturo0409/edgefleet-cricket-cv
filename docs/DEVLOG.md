@@ -189,3 +189,7 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   than 0.02), highest macro-F1 wins, same 23:00 limit. The test set is scored once, only for the winner.
 - **22:13, result:** 4,580 balls, 23 matches, shipped system 0.713. Every blend passes: `r7` 0.739, `r3x`+`r7` 0.745, `r7`+`r10` 0.747; with a tuned factor on *normal* 0.743, **0.748** (interval of the gain 0.020 to 0.049) and
   0.744. All classes rise, wrong fours and sixes most. Chosen: round-1 models + `r3x` + `r7`, *normal* x2. `r12` is out of this choice, decided before any of its scores: its weights could not be packed, uploaded and tested by 23:00.
+- **22:13, test score of the new system** (nine video models in the main decision, weights v3): 406 balls, macro-F1 0.790 (was 0.775), accuracy 0.899 (0.887), ECE 0.041, 3-class 0.764. Wide 0.857, four 0.888, six 0.929,
+  leg bye unchanged at 0.353 (3 of 8, 6 false alarms). Third and last complete system scored on test.
+- **22:24, results of the last leg-bye round.** `r12` with two seeds (the third was stopped to free the GPUs): second look by `r12` 0.701, 16 found of 59 calls; mean with `r7` 0.716, interval touches zero; second look on *four* as well
+  0.720, 19 found of 42 calls, interval from 0.000. None passes. In the main decision `r7` + `r12` gives 0.753 against 0.748 shipped: nearly the same, and out of the choice since 22:13. The late clips were not finished: the job was stopped for the final renders.

@@ -192,10 +192,16 @@ class LegByeModel:
     def end(self, start: int, end: int, next_start: int | None, fps: float) -> int:
         return clip_end(start, end, next_start, fps, self.meta.get("max_s", 12.0)) if self.meta["extend_clip"] else end
 
-    def p_leg_bye(self, video: str, start: int, end: int, fpv_end: int, next_start: int | None, fps: float) -> float:
+    def look(self, video: str, start: int, end: int, fpv_end: int, next_start: int | None, fps: float) -> tuple[float, np.ndarray]:
+        """-> leg-bye probability (highest over the phases), probabilities of all classes (mean over the phases)."""
         end = self.end(start, end, next_start, fps)
-        k = OUTCOMES.index("leg_bye")
-        return float(max(np.mean([m.predict(video, start, end, fpv_end, ph)[k] for m in self.models]) for ph in self.phases))
+        p = np.array([np.mean([m.predict(video, start, end, fpv_end, ph) for m in self.models], 0) for ph in self.phases])
+        return float(p[:, OUTCOMES.index("leg_bye")].max()), p.mean(0)
+
+    @property
+    def votes(self) -> bool:
+        """Whether these models also take part in the main decision."""
+        return bool(self.meta.get("votes", False))
 
     @property
     def corrects(self) -> tuple[str, ...]:

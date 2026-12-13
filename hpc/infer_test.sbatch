@@ -45,7 +45,7 @@ python scripts/infer.py --video "$DATA/raw/$MATCH.mp4" --out "$O" ${ARGS:-} \
   analysis_cache="$RUNS/infer_test/cache/$MATCH.pkl" \
   detection.weights="$DET_WEIGHTS" detection.role_classes="$DET_ROLES" detection.imgsz="$DET_IMGSZ" \
   activity.gesture=learned activity.gesture_model="$M/pose_gru" \
-  activity.video_model="$M/videomae_outcome" activity.fusion_model="$M/fusion_$TAG.joblib" \
+  activity.video_model="$M/videomae_outcome" activity.vote_model="$([[ -d $M/videomae_vote ]] && echo $M/videomae_vote || echo null)" activity.fusion_model="$M/fusion_$TAG.joblib" \
   activity.leg_bye_model="$LB" render.workers=${SLURM_CPUS_PER_TASK:-8}
 echo "$KEY" >"$O/.key"
 echo "INFER $MATCH DONE"

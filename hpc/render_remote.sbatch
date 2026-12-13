@@ -19,6 +19,6 @@ LB=$M/leg_bye_final; [[ -d $LB ]] || LB=null
 KEY=$(render_key "$M" final "$LB"); echo "$KEY" >"$O/.claim"; chmod a+r "$O/.claim"
 python scripts/infer.py --video "$R/data/raw/$MATCH.mp4" --out "$O" analysis_cache="$R/runs/infer_test/cache/$MATCH.pkl" \
   detection.weights="$DET_WEIGHTS" detection.role_classes="$DET_ROLES" detection.imgsz="$DET_IMGSZ" \
-  activity.gesture=learned activity.gesture_model="$M/pose_gru" activity.video_model="$M/videomae_outcome" \
+  activity.gesture=learned activity.gesture_model="$M/pose_gru" activity.video_model="$M/videomae_outcome" activity.vote_model="$M/videomae_vote" \
   activity.fusion_model="$M/fusion_final.joblib" activity.leg_bye_model="$LB" render.workers=${SLURM_CPUS_PER_TASK:-8}
 chmod -R a+rX "$O"; echo "$KEY" >"$O/.key"; chmod a+r "$O/.key"; rm -rf "$J"; echo "RENDER $ID $MATCH DONE"

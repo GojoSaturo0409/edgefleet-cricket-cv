@@ -30,8 +30,8 @@ under-represented relative to a real match (§3.3, §8).
 
 | component | metric | value |
 |---|---|---|
-| Delivery outcome, 5 classes (normal / wide / leg bye / four / six) | macro-F1 · accuracy · ECE | 0.775 · 0.887 · 0.039 |
-| Delivery outcome, brief's 3 classes (wide / leg bye / boundary) + normal | macro-F1 · accuracy | 0.756 · 0.899 |
+| Delivery outcome, 5 classes (normal / wide / leg bye / four / six) | macro-F1 · accuracy · ECE | 0.790 · 0.899 · 0.041 |
+| Delivery outcome, brief's 3 classes (wide / leg bye / boundary) + normal | macro-F1 · accuracy | 0.764 · 0.906 |
 | Delivery segmentation | recall on five full matches · recall on a highlights video · precision (all six) | 0.976 · 0.512 · 0.816 |
 | Role detector (YOLO11m fine-tuned) | mAP@50 · mAP@50-95 | 0.842 · 0.761 |
 | Roles (detector alone → + temporal vote, as shipped) | macro-F1 over the 4 named roles | 0.841 → 0.855 |
@@ -58,8 +58,8 @@ video ─► [A] pass 1: shot cuts (HSV histograms) + camera-view classifier (DI
           ├─► [C] per delivery window:
           │        C1 VideoMAE-B on 16 frames (6 from the FPV shot, 10 from the follow-up), score bug masked
           │        C2 umpire-signal stream: YOLO11-pose keypoints of the umpire ─► rule baseline / BiGRU
-          │        C1 and C2 each average 3 seeds; late fusion (rule chosen on val, leave-one-match-out)
-          │        C3 "normal" balls get a second look for leg byes (3 VideoMAE-B, 4 clips) ─► outcome + confidence
+          │        C1 averages nine models from three training rounds, C2 three; late fusion (chosen on val)
+          │        C3 "normal" balls get a second look for leg byes (3 of the nine, 4 clips) ─► outcome + confidence
           │
           └─► [D] pass 3: overlay renderer + frames.jsonl / frames.csv / events.json exporters
 ```
@@ -475,6 +475,9 @@ Three modes share identical detections for the ablation: detector only, + geomet
 | calibration | temperature scaling on val (Guo et al., 2017) |
 | seeds | 3 (mean ± std reported) |
 
+**Later rounds.** Two more groups of three models have an equal vote in the shipped system (§4.7): `r3x`, the same training on more matches and on clips that may run on to the next
+ball, and `r7`, trained further with hard negatives (§5.2).
+
 Fallback: a frozen backbone with a trained head (`freeze_backbone=true`).
 
 ### 4.6 [C2] Umpire-signal stream
@@ -515,13 +518,14 @@ leg bye; four → four; six → six. Wickets and no-balls are not output classes
 
 ### 4.7 [C3] Fusion and decision
 
-- **Fusion.** Each stream is the mean of its three seeds, and the outcome is *p* ∝ video × pose^0.5. Until the last afternoon one seed of each was used
+- **Fusion.** The video stream is the mean of three groups of three models: round 1, `r3x` and `r7`, the last as the mean of four shifted clips (below). The umpire
+  stream is the mean of its three seeds. The outcome is *p* ∝ video × pose^0.5, with *normal* counted double. The groups and the factor were chosen on 23 validation matches (§5.2). Until the last afternoon one seed of each was used
   with weight 0.1, picked among five rules by leave-one-match-out macro-F1 on val (`scripts/eval_activity.py`). The averaged system
   replaced it because it passed a rule fixed beforehand (§5.2, `scripts/select_system.py`).
 - **Decision:** the most likely class. The single-model version called a delivery *normal* when its best event class was below 0.35; the
   averaged system was chosen and tested without that floor.
-- **Second look for leg byes** (`leg_bye_stage`). A delivery that ends up *normal* goes to a second set of three VideoMAE models,
-  trained on more matches and on ordinary balls that look like leg byes (§5.2). They see the ball four times. Each time the 16 frames are shifted
+- **Second look for leg byes** (`leg_bye_stage`). A delivery that ends up *normal* is looked at again for leg byes by the `r7` models,
+  which were trained on more matches and on ordinary balls that look like leg byes (§5.2). They see the ball four times. Each time the 16 frames are shifted
   by a quarter of their spacing, because a tap on the knee lasts about a second and can fall between two frames of a single clip. If the highest of the four
   mean leg-bye probabilities is above a threshold (0.5), the call becomes *leg bye*. Nothing else can change, so no ball called wide, four or six is affected.
   The models and the threshold were chosen on validation matches.
@@ -559,20 +563,20 @@ FPV shot* criterion instead, which also checks that the right shot starts the wi
 
 | class | precision | recall | F1 | support |
 |---|---|---|---|---|
-| normal | 0.872 | 0.968 | 0.917 | 218 |
-| wide | 0.963 | 0.743 | 0.839 | 35 |
+| normal | 0.877 | 0.977 | 0.924 | 218 |
+| wide | 0.964 | 0.771 | 0.857 | 35 |
 | leg bye | 0.333 | 0.375 | 0.353 | 8 |
-| four | 0.923 | 0.832 | 0.875 | 101 |
-| six | 0.973 | 0.818 | 0.889 | 44 |
-| **macro** | 0.813 | 0.747 | **0.775** | 406 |
+| four | 0.965 | 0.822 | 0.888 | 101 |
+| six | 0.975 | 0.886 | 0.929 | 44 |
+| **macro** | 0.823 | 0.766 | **0.790** | 406 |
 
 Confusion matrices (5-class and 3-class): `eval/confusion_5class.png`, `eval/confusion_3class.png`.
-Calibration (ECE): 0.039. With this few rare events the macro-F1 is uncertain: its 95% bootstrap interval over the 406 deliveries is
-**0.70 to 0.84**.
+Calibration (ECE): 0.041. With this few rare events the macro-F1 is uncertain: its 95% bootstrap interval over the 406 deliveries is
+**0.72 to 0.85**.
 
 ![Confusion matrix, 5 classes](../eval/confusion_5class.png)
 
-**Most errors are events called *normal***: 31 of the 46 (17 fours, 8 wides, 4 leg byes, 2 sixes). When the system does call a wide,
+**Most errors are events called *normal***: 30 of the 41 (17 fours, 7 wides, 4 leg byes, 2 sixes). When the system does call a wide,
 a four or a six on this test set, it is right more than nine times in ten. A leg-bye call is right only one time in three.
 
 **Ablation** (`eval/activity_ablation.csv`):
@@ -586,14 +590,17 @@ a four or a six on this test set, it is right more than nine times in ten. A leg
 | C1 + C2 + second look for leg byes, earlier version | 0.744 ± 0.001 | 0.722 ± 0.004 |
 | C1 and C2 averaged over seeds, no second look (one system) | 0.705 | 0.669 |
 | the same + second look, earlier version (`r2x`) | 0.741 | 0.715 |
-| **the same + second look with hard negatives and four shifted clips (shipped)** | **0.775** | **0.756** |
+| the same + second look with hard negatives and four shifted clips | 0.775 | 0.756 |
+| nine video models from three rounds, no second look | 0.720 | 0.677 |
+| **nine video models + the same second look (shipped)** | **0.790** | **0.764** |
 | C1 **without** score-bug masking (leakage check, 1 seed) | 0.695 | 0.667 |
 
 - **The umpire signal adds almost nothing** to the video model (0.716 against 0.714). On its own it is far better than
   chance, and learning it beats the hand-written rules (0.441 against 0.268).
-- **The second look is what finds leg byes.** Without it the averaged system finds none of the 8 on this test. The earlier version found 1, the shipped one finds 3.
-- **The test was scored twice with a complete system of averaged models**, once per version: 0.741, then 0.775. The second version was picked on validation matches before its test score existed.
-  The whole gain comes from two more leg byes, so it is well within chance. Accuracy fell from 0.892 to 0.887, because five ordinary balls are now called leg bye instead of one.
+- **The second look is what finds leg byes.** Without it the averaged systems find none of the 8 on this test. The earlier version found 1, the shipped one finds 3.
+- **Letting the later models vote helps every other class** (0.775 to 0.790, accuracy 0.887 to 0.899): wide 0.839 to 0.857, four 0.875 to 0.888, six 0.889 to 0.929.
+- **The test was scored three times with a complete system of averaged models**, once per version: 0.741, 0.775 and 0.790. Each version was picked on validation matches before its test score existed.
+  The steps are small next to the uncertainty of the test (0.72 to 0.85). The evidence for them is the larger validation set below.
 - **Averaging the seeds did not raise the test macro-F1** (0.741 against 0.744 for single seeds), although it gained 0.03 on validation. It does raise
   accuracy (0.892 against 0.886) and improves calibration (0.041 against 0.046). Both versions were scored on test; the choice was made on validation.
 - **Hiding the score bug costs nothing**: the model that could see it scored lower, so we see no sign of it reading the score.
@@ -661,8 +668,28 @@ trained on this league. Together with the first set that makes 4,580 deliveries 
 - **Shifted clips.** In the separate test below, the umpire's signal could be seen in 29 of the 55 leg byes and the earlier version still missed 18 of those. After the ball it saw about
   one frame every 0.8 s. Looking four times needs no training. For `r7` it found more leg byes with fewer false alarms; for `r10` the gain was small.
 - **Two candidates pass.** The rule takes the one with the higher macro-F1; the two are equal to three decimals, so this is close to a coin toss.
-- **New matches are harder.** The system scores 0.829 on the first validation set and 0.688 on the new league. The new labels come from the scorecard and were not checked by a person, so part of
+- **New matches are harder.** This system scores 0.829 on the first validation set and 0.688 on the new league. The new labels come from the scorecard and were not checked by a person, so part of
   the gap may be wrong labels. Expect something closer to the lower number on footage unlike ours.
+
+**One more step: the later models also vote.** So far they only re-checked *normal* balls, although they know all five classes. We wrote down a new set of candidates and scored them on the
+same 4,580 deliveries (`scripts/final_choice_main.py`, `eval/final_choice_main.json`). All use the shipped second look; *normal* ×2 means its probability counts double.
+
+| video models in the main decision | macro-F1 | normal | wide | leg bye | four | six | gain, 95% interval |
+|---|---|---|---|---|---|---|---|
+| round 1 only (shipped until then) | 0.713 | 0.950 | 0.810 | 0.306 | 0.725 | 0.775 | reference |
+| round 1, *normal* ×2 | 0.721 | 0.954 | 0.814 | 0.309 | 0.742 | 0.786 | 0.002 to 0.013 |
+| + `r7` | 0.739 | 0.958 | 0.827 | 0.330 | 0.773 | 0.808 | 0.013 to 0.038 |
+| + `r7`, *normal* ×2 | 0.743 | 0.959 | 0.834 | 0.330 | 0.774 | 0.818 | 0.016 to 0.045 |
+| + `r3x` + `r7` | 0.745 | 0.959 | 0.833 | 0.330 | 0.782 | 0.819 | 0.017 to 0.044 |
+| + `r7` + `r10` | 0.747 | 0.960 | 0.837 | 0.330 | 0.782 | 0.828 | 0.020 to 0.047 |
+| + `r7` + `r10`, *normal* ×2 | 0.744 | 0.960 | 0.829 | 0.330 | 0.782 | 0.816 | 0.017 to 0.043 |
+| **+ `r3x` + `r7`, *normal* ×2 (shipped)** | **0.748** | 0.960 | 0.837 | 0.330 | 0.789 | 0.823 | 0.020 to 0.049 |
+
+This gain is clearer than the one from the second look: all classes rise and no interval touches zero. Which models join matters little. These matches had already been used for the choice before, so the
+gain is probably a little smaller in truth. The system now scores 0.848 on the first validation set and 0.724 on the new league.
+
+**What did not help leg byes.** Training on with about 28 more leg byes of the new league, scored only on matches left out of training, gave more false alarms and no more hits (macro-F1 0.701 against 0.713).
+Letting the second look also correct a *four* found 2 more leg byes without a new false alarm, but the interval of its gain starts at zero, so by our rule it is off.
 
 **A separate leg-bye test.** Eight leg byes say little, so we built a second test from 16 West Indies matches that no model was
 trained on: every leg bye in the Cricsheet scorecard, each paired with the nearest ball that went for one run off the bat

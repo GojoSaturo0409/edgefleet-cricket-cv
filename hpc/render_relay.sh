@@ -7,7 +7,7 @@ while (( $(date +%s) < END )); do
   id=$($S $N cat $R/models/READY_final 2>/dev/null)
   if [[ -n $id && $id != "$last" && -f $R/RENDER_OK ]]; then
     D=$R/models_$id; mkdir -p $D
-    rsync -a -e "$S" $N:$R/models/{fusion_final.joblib,role_detector.pt,view_probe.pt,selected.env,pose_gru,videomae_outcome} $D/ &&
+    rsync -a -e "$S" $N:$R/models/{fusion_final.joblib,role_detector.pt,view_probe.pt,selected.env,pose_gru,videomae_outcome,videomae_vote} $D/ &&
       { ! $S $N test -d $R/models/leg_bye_final || rsync -a -e "$S" $N:$R/models/leg_bye_final $D/; } &&
       { mkdir -p $R/models; cp $D/role_detector.pt $R/models/; chmod -R a+rX $D $R/models;   # selected.env names this path
         last=$id; echo "SHIPPED $id $(date +%T)"; }

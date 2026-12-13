@@ -235,6 +235,10 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
     after = [next_start.get(w.delivery_id) if next_start is not None else wins[n + 1].start if n + 1 < len(wins) else None
              for n, w in enumerate(wins)]
     ends = [w.end for w in wins]
+    vote = None   # a second group of video models with an equal say in the main decision
+    if video_model and cfg.activity.get("vote_model"):
+        vote = load_video_model(cfg.activity.vote_model, cfg.device)
+    vote_ends = [clip_end(w.start, w.end, nxt, info.fps) for w, nxt in zip(wins, after)] if vote and vote.extend_clip else ends
     if video_model:
         if getattr(video_model, "extend_clip", False):
             ends = [clip_end(w.start, w.end, nxt, info.fps) for w, nxt in zip(wins, after)]
@@ -244,8 +248,13 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
         if leg_bye:
             for m in leg_bye.models:
                 m.clips, m._box_cache = store, video_model._box_cache
-        for w, nxt, end in zip(wins, after, ends):
+        if vote:
+            vote._box_cache = video_model._box_cache
+            vote.clips = store
+        for w, nxt, end, vote_end in zip(wins, after, ends, vote_ends):
             clips.append(video_model.clip(info.path, w.start, end, w.fpv_end))
+            if vote:
+                clips.append(vote.clip(info.path, w.start, vote_end, w.fpv_end))
             if leg_bye:
                 e = leg_bye.end(w.start, w.end, nxt, info.fps)
                 clips += [leg_bye.models[0].clip(info.path, w.start, e, w.fpv_end, ph) for ph in leg_bye.phases]
@@ -259,10 +268,17 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
             gp = gesture(seq)
         pose_p = gesture_to_outcome_probs(gp)
         video_p = video_model.predict(info.path, w.start, ends[n], w.fpv_end) if video_model else None
+        groups, second = [video_p], None
+        if vote:
+            groups.append(vote.predict(info.path, w.start, vote_ends[n], w.fpv_end))
+        if leg_bye and leg_bye.votes:
+            looked, q = leg_bye.look(info.path, w.start, w.end, w.fpv_end, after[n], info.fps)
+            groups.append(q)
+        if len(groups) > 1:
+            video_p = np.mean(groups, 0)
         outcome, conf, p = combine(pose_p, video_p, fusion, cfg.activity.min_signal_conf)
-        second = None
         if leg_bye and outcome in leg_bye.corrects and outcome == OUTCOMES[int(np.argmax(p))]:
-            second = leg_bye.p_leg_bye(info.path, w.start, w.end, w.fpv_end, after[n], info.fps)
+            second = looked if leg_bye.votes else leg_bye.look(info.path, w.start, w.end, w.fpv_end, after[n], info.fps)[0]
             p = leg_bye_stage(p, second, leg_bye.threshold, leg_bye.corrects)
             outcome, conf = OUTCOMES[int(np.argmax(p))], float(p.max())
         sig_frame = pose["frames"][w.delivery_id][sig_idx] if sig_idx is not None else None
@@ -432,7 +448,7 @@ def check_weights(cfg) -> None:
     """Fail before the slow passes, with the fix in the message, if one of our trained models is missing."""
     d, a = cfg.detection, cfg.activity
     need = [d.weights if d.role_classes else None, a.gesture_model if a.gesture == "learned" else None, a.video_model,
-            a.fusion_model, a.get("leg_bye_model"), cfg.segmentation.view_probe_weights if cfg.segmentation.view_classifier == "probe" else None]
+            a.fusion_model, a.get("vote_model"), a.get("leg_bye_model"), cfg.segmentation.view_probe_weights if cfg.segmentation.view_classifier == "probe" else None]
     missing = [str(w) for w in need if w and not Path(w).exists()]
     if missing:
         raise FileNotFoundError(f"missing trained weights: {', '.join(missing)}. Run: bash scripts/download_weights.sh")
