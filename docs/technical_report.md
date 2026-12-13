@@ -847,6 +847,8 @@ model on purpose. The two window problems still count as errors in our scores.
 
 - **Ball tracking**, so wides and leg byes can be detected without relying on the umpire's signal.
 - **Batter-pad contact detection** and run detection, to separate leg byes from byes and runs.
+- **Commentary text as a filter.** Public ball-by-ball commentary often says how a leg bye happened ("wears it on the pads"). Matched to our videos, it could
+  pick training balls where the contact is clear.
 - **Wickets and no-balls** as output classes (already labelled).
 - **Re-identification across shot cuts**, using kit colour and shirt numbers.
 - **Multi-camera fusion** where several broadcast angles are available.
