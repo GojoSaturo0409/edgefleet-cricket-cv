@@ -20,7 +20,7 @@ import numpy as np
 from tqdm import tqdm
 
 from cricketcv import OUTCOMES, ROLES
-from cricketcv.activity.outcome import combine, gesture_to_outcome_probs
+from cricketcv.activity.outcome import combine, gesture_to_outcome_probs, leg_bye_stage
 from cricketcv.activity.pose_rules import GESTURES, classify_sequence, normalise
 from cricketcv.io.video import FFmpegWriter, FrameReader, iter_small_frames, probe
 from cricketcv.io.writers import FrameWriter, write_events
@@ -210,8 +210,13 @@ def classify_windows(cfg, info, wins, pose) -> list[dict]:
         import joblib
 
         fusion = joblib.load(cfg.activity.fusion_model)
+    leg_bye = None
+    if cfg.activity.get("leg_bye_model"):
+        from cricketcv.activity.video_model import LegByeModel
+
+        leg_bye = LegByeModel(cfg.activity.leg_bye_model, cfg.device)
     out = []
-    for w in wins:
+    for n, w in enumerate(wins):
         seq = pose["seq"][w.delivery_id]
         eff_fps = info.fps / cfg.activity.pose_stride
         gp, sig_idx = classify_sequence(seq, eff_fps)
@@ -220,6 +225,12 @@ def classify_windows(cfg, info, wins, pose) -> list[dict]:
         pose_p = gesture_to_outcome_probs(gp)
         video_p = video_model.predict(info.path, w.start, w.end, w.fpv_end) if video_model else None
         outcome, conf, p = combine(pose_p, video_p, fusion, cfg.activity.min_signal_conf)
+        second = None
+        if leg_bye and outcome == "normal" and int(np.argmax(p)) == OUTCOMES.index("normal"):
+            nxt = wins[n + 1].start if n + 1 < len(wins) else None
+            second = leg_bye.p_leg_bye(info.path, w.start, w.end, w.fpv_end, nxt, info.fps)
+            p = leg_bye_stage(p, second, leg_bye.threshold)
+            outcome, conf = OUTCOMES[int(np.argmax(p))], float(p.max())
         sig_frame = pose["frames"][w.delivery_id][sig_idx] if sig_idx is not None else None
         out.append({
             "delivery_id": w.delivery_id, "start_frame": int(w.start), "end_frame": int(w.end),
@@ -230,6 +241,7 @@ def classify_windows(cfg, info, wins, pose) -> list[dict]:
             "stream_probs": {
                 "video": None if video_p is None else {k: round(float(v), 4) for k, v in zip(OUTCOMES, video_p)},
                 "pose": {k: round(float(v), 4) for k, v in zip(OUTCOMES, pose_p)},
+                **({} if second is None else {"leg_bye_stage": round(second, 4)}),
             },
             "gesture_probs": {k: round(float(v), 4) for k, v in zip(GESTURES, gp)},
             "umpire_signal_frame": None if sig_frame is None else int(sig_frame),
@@ -308,7 +320,7 @@ def check_weights(cfg) -> None:
     """Fail before the slow passes, with the fix in the message, if one of our trained models is missing."""
     d, a = cfg.detection, cfg.activity
     need = [d.weights if d.role_classes else None, a.gesture_model if a.gesture == "learned" else None, a.video_model,
-            a.fusion_model, cfg.segmentation.view_probe_weights if cfg.segmentation.view_classifier == "probe" else None]
+            a.fusion_model, a.get("leg_bye_model"), cfg.segmentation.view_probe_weights if cfg.segmentation.view_classifier == "probe" else None]
     missing = [str(w) for w in need if w and not Path(w).exists()]
     if missing:
         raise FileNotFoundError(f"missing trained weights: {', '.join(missing)}. Run: bash scripts/download_weights.sh")

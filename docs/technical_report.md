@@ -650,6 +650,12 @@ The demo videos are all from **test matches**: `samples/videos/demo_wide.mp4`, `
 
 <!-- TODO: fill from eval/failure_cases/ once inference on test has run. Write each case only after seeing it. -->
 
+**Seen while reviewing the val windows** (data problems, not model errors):
+
+- replays from the opposite end that pass as a new bowler's-end shot, such as those after a six or a diving catch;
+- windows that end before the ball reaches the rope or a fielder;
+- windows that start when the batters are already running or the ball is dead.
+
 Failure cases to check, and to describe where they occur:
 
 - night games and floodlight glare;
@@ -669,7 +675,8 @@ Failure cases to check, and to describe where they occur:
 - In the FPV view, the **pitch strip is visible** as a lighter strip inside green grass.
 - The score bug sits in the top or bottom 30% of the frame and stays in place within a video. This affects
   labelling and masking only.
-- Video runs at 25–30 fps. The tracker buffer and the time-based rules assume this.
+- Video runs at a normal broadcast rate. Val and test matches run at 25, 29.97, 50 and 60 fps. Rules set in seconds adapt to
+  the rate; settings counted in frames were tuned for 25–30 fps (§8).
 - The same umpire signals apply across formats (Law 2.13); no format-specific signals are modelled.
 
 ## 8. Limitations
@@ -698,6 +705,10 @@ Failure cases to check, and to describe where they occur:
   for four is labelled by its extras type.
 - **Role geometry depends on the pitch finder.** Pitches that are green or worn, low light, or unusual camera
   framing can defeat it. Outside the FPV view, roles depend on the fine-tuned detector alone.
+- **Frame-rate mismatch.** Two test matches run faster than 30 fps (`nz_sl_t20i3_2023` at 50, `mlc26_wf_miny` at 60). Settings
+  counted in frames, such as the 45-frame track buffer and the every-5th-frame view check, cover less time on them.
+- **Some windows do not show the whole ball.** 20 of 399 reviewed val windows and 30 of 523 test windows are shorter than 5 s.
+  Some end before the result is visible; others open after the ball has been played.
 - **Track IDs reset at every shot cut**, so the same player gets a new ID after each cut.
 - **The umpire candidate is the largest person.** On a close-up of a batter or fielder, the signal stream reads
   the wrong person.

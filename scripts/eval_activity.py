@@ -26,7 +26,7 @@ import numpy as np
 import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 from cricketcv import OUTCOMES  # noqa: E402
-from cricketcv.activity.outcome import LogFusion, to_three_class, weighted_lr  # noqa: E402
+from cricketcv.activity.outcome import LogFusion, leg_bye_stage, to_three_class, weighted_lr  # noqa: E402
 
 # Fusion rules compared on val, simplest first (a later one must be strictly better to be chosen). The plain logistic
 # regression is unweighted: class_weight="balanced" turned 11 val leg byes into ~120 leg-bye predictions.
@@ -129,6 +129,7 @@ def main() -> None:
                     "label_source=human rows, with those labels")
     ap.add_argument("--weak-test", action="store_true", help="provisional run: --truth supplies the human VAL labels "
                     "(fusion choice), TEST is still scored on weak labels")
+    ap.add_argument("--leg-bye", type=Path, help="second-stage directory from select_legbye.py (meta.json + pred_test.csv)")
     a = ap.parse_args()
     truth, val_fix, kept = None, {}, None
     if a.truth:
@@ -179,7 +180,7 @@ def main() -> None:
                                  np.stack([P["val"][kk][1] for kk in keys["val"]])], 1)
             yv = np.array([OUTCOMES.index(l) for l in lab["val"]])
             Xt = np.concatenate([variants["C1 video"], variants["C2 pose learned"]], 1)
-            fus.append((Xv, yv, np.array([kk[0] for kk in keys["val"]]), Xt, lab["test"]))
+            fus.append((Xv, yv, np.array([kk[0] for kk in keys["val"]]), Xt, lab["test"], keys["test"]))
         if k < len(a.video_unmasked):
             U = load(a.video_unmasked[k] / "pred_test.csv")
             ku = [kk for kk in keys["test"] if kk in U]
@@ -196,13 +197,17 @@ def main() -> None:
     if fus:
         import joblib
 
-        per_seed = [val_scores(X, y, g) for X, y, g, _, _ in fus]
+        per_seed = [val_scores(X, y, g) for X, y, g, *_ in fus]
         cv = {n: float(np.mean([s[n] for s in per_seed])) for n in RULES}
         chosen = max(cv, key=cv.get)   # ties: the first, i.e. the simplest
         (a.out / "fusion_selection.json").write_text(json.dumps(
             {"chosen": chosen, "val_macro_f1_leave_one_match_out": cv, "seeds": len(fus)}, indent=2))
         print("fusion:", chosen, {n: round(v, 3) for n, v in cv.items()}, flush=True)
-        for k, (X, y, _, Xt, lt) in enumerate(fus):
+        second = None
+        if a.leg_bye and (a.leg_bye / "meta.json").exists():
+            T2 = json.loads((a.leg_bye / "meta.json").read_text())["threshold"]
+            second = {kk: p[OUTCOMES.index("leg_bye")] for kk, (_, p) in load(a.leg_bye / "pred_test.csv").items()}
+        for k, (X, y, _, Xt, lt, kt) in enumerate(fus):
             for n, w in RULES.items():
                 if n == "video only":
                     continue   # = the C1 row
@@ -210,6 +215,12 @@ def main() -> None:
                 per_variant.setdefault(f"C1+C2 {n}", []).append(m)
                 if k == 0 and n == chosen:
                     final = (f"C1+C2 {n}", m)
+            if second is not None:
+                base = fit_rule(RULES[chosen], X, y).predict_proba(Xt)
+                m = metrics(np.stack([leg_bye_stage(p, second[kk], T2) for p, kk in zip(base, kt)]), lt)
+                per_variant.setdefault("final: chosen fusion + leg-bye stage", []).append(m)
+                if k == 0:
+                    final = (f"C1+C2 {chosen} + leg-bye stage", m)
         a.fusion_out.parent.mkdir(parents=True, exist_ok=True)
         joblib.dump(fit_rule(RULES[chosen], *fus[0][:2]), a.fusion_out)
     for name, ms in per_variant.items():

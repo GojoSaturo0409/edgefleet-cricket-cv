@@ -28,7 +28,8 @@
             "type": "object",
             "properties": {
               "video": {"type": ["object", "null"]},
-              "pose": {"type": ["object", "null"]}
+              "pose": {"type": ["object", "null"]},
+              "leg_bye_stage": {"type": "number", "minimum": 0, "maximum": 1}
             }
           },
           "umpire_signal_frame": {"type": ["integer", "null"]}

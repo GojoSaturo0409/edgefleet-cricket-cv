@@ -83,3 +83,7 @@ development" section is built from this file.
 - **Rule, fixed before any `r2x` score exists:** the leg-bye stage ships only if, with its threshold chosen leave-one-match-out on val, macro-F1
   rises by at least 0.02 and normal F1 drops by at most 0.02. Among candidates the highest such val score wins. Test is scored once, at the end.
   With 14 val leg byes and several variants tried, the val gain will be optimistic.
+- **Leg-bye stage built** (`leg_bye_stage`, `LegByeModel`, `select_legbye.py`). With all three round-2 seeds, val leg-bye F1 0.18 -> 0.43 (6.3 of
+  14 found, 16 calls) and macro-F1 0.735 -> 0.785, threshold chosen leave-one-match-out. A provisional scoring run printed macro-F1 on the
+  *unchecked* test labels (0.631 -> 0.646); it was not used for any choice.
+- **Last day runs unattended** (`hpc/finish.sbatch`): final scoring, rendering and demos once the `r2x` round ends; again only if round 3 wins on val by 17:15.

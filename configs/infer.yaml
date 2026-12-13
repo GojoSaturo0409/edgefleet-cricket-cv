@@ -45,6 +45,7 @@ activity:
   gesture_model: ${oc.env:WEIGHTS,weights}/pose_gru   # directory: pose_gru.pt + meta.json
   video_model: ${oc.env:WEIGHTS,weights}/videomae_outcome   # fine-tuned VideoMAE; null = umpire signal only
   fusion_model: ${oc.env:WEIGHTS,weights}/fusion.joblib     # how the two streams are combined
+  leg_bye_model: ${oc.env:WEIGHTS,weights}/leg_bye         # second look at "normal" deliveries for leg byes; null = off
   min_signal_conf: 0.35     # below this the delivery is "normal"
   mask_scorebug: true
 

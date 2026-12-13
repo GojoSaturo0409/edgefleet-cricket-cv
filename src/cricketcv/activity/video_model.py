@@ -94,6 +94,32 @@ def to_tensor(clip: np.ndarray):
     return torch.from_numpy(x).permute(0, 3, 1, 2).contiguous()
 
 
+def clip_end(start: int, end: int, next_start: int | None, fps: float, max_s: float = 12.0) -> int:
+    """End of the model clip of a window. A window stops at the next bowler's-end shot even if that shot is too close to
+    start a new window; the clip then runs on to the next window (at most max_s)."""
+    if next_start is None:
+        return end
+    new = max(end, min(start + int(round(max_s * fps)), next_start))
+    return new if new - end > 0.2 * fps else end
+
+
+class LegByeModel:
+    """Second-stage models (directory: meta.json {threshold, extend_clip} + one VideoMAE checkpoint per seed*/)."""
+
+    def __init__(self, d: str | Path, device: str = "cuda:0"):
+        self.meta = json.loads((Path(d) / "meta.json").read_text())
+        self.models = [VideoOutcomeModel(s, device) for s in sorted(Path(d).glob("seed*"))]
+        for m in self.models[1:]:
+            m._box_cache = self.models[0]._box_cache
+        self.threshold = float(self.meta["threshold"])
+
+    def p_leg_bye(self, video: str, start: int, end: int, fpv_end: int, next_start: int | None, fps: float) -> float:
+        if self.meta["extend_clip"]:
+            end = clip_end(start, end, next_start, fps)
+        k = OUTCOMES.index("leg_bye")
+        return float(np.mean([m.predict(video, start, end, fpv_end)[k] for m in self.models]))
+
+
 class VideoOutcomeModel:
     """Inference wrapper: directory with a HF VideoMAE checkpoint + meta.json (labels, sampling, size)."""
 

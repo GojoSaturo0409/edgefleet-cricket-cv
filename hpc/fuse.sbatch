@@ -31,12 +31,17 @@ if [[ $TAG == final ]]; then
   T=(--truth "$DATA/labels/windows.csv"); OUT=eval
   mkdir -p eval; cp "$M/selection.json" eval/model_selection.json
 fi
+# Second look for leg byes: round and threshold chosen on val (scripts/select_legbye.py); rounds with < 3 finished seeds are skipped
+python scripts/select_legbye.py --runs "$RUNS" --labels "$DATA/labels/windows_all.csv" --candidates ${LB_ROUNDS:-r2 r2x r3x} \
+  --out "$M/leg_bye_$TAG" --report "$RUNS/leg_bye_selection_$TAG.json"
 U=(); [[ -f "$RUNS/video/unmasked/seed0/pred_test.csv" ]] && U=(--video-unmasked "$RUNS/video/unmasked/seed0")
 python scripts/eval_activity.py --video "${VS[@]/#/$RUNS/video/main/}" --pose "${PS[@]/#/$RUNS/pose/main/}" \
-  "${U[@]}" "${T[@]}" --out "$OUT" --fusion-out "$M/fusion_$TAG.joblib"
+  --leg-bye "$M/leg_bye_$TAG" "${U[@]}" "${T[@]}" --out "$OUT" --fusion-out "$M/fusion_$TAG.joblib"
 # Release assets for GitHub, fetched by scripts/download_weights.sh
 R=${RELEASE:-$HOME/edgefleet/release}; mkdir -p "$R"
 cp "$M"/{role_detector.pt,view_probe.pt} "$R/"; cp "$M/fusion_$TAG.joblib" "$R/fusion.joblib"
 tar -czf "$R/pose_gru.tar.gz" -C "$M/pose_gru" .; tar -czf "$R/videomae_outcome.tar.gz" -C "$M/videomae_outcome" .
+if [[ -d $M/leg_bye_$TAG ]]; then tar -czf "$R/leg_bye.tar.gz" -C "$M/leg_bye_$TAG" --exclude=pred_test.csv .; else rm -f "$R/leg_bye.tar.gz"; fi
+[[ $TAG == final ]] && cp "$RUNS/leg_bye_selection_$TAG.json" eval/leg_bye_selection.json
 [[ $TAG == final ]] && python scripts/collect_results.py --data "$DATA" --runs "$RUNS"
 echo "FUSE $TAG DONE"
