@@ -11,6 +11,14 @@ End-to-end cricket broadcast analysis. Input a raw match video; the pipeline ret
 > Research / assessment use only. Raw broadcast footage is **not** redistributed. The repo lists videos by URL
 > (`data/sources.csv`) and contains only our labels, derived annotations and short processed demo clips.
 
+## Highlights
+
+* **Finds the balls**: 164 of 168 live deliveries in five full test matches (97.6%).
+* **Reliable calls**: when it calls a wide, a four or a six on the test matches, it is right 97% of the time (149 of 154). F1 is 0.86, 0.89 and 0.93.
+* **Leg byes, the hardest class**: 29 of 55 found in a separate leg-bye test, up from 2 with our first models, with no false alarm on 55 look-alike singles.
+* **Knows who is who**: role macro-F1 0.855, against 0.442 for a stock detector with hand-written position rules.
+* **Own data**: 58 broadcasts (about 208 h), labelled semi-automatically (94% agreement with a human reviewer) and split by match.
+
 ## Results
 
 Measured on 6 test matches that were never used for training or for choosing models. Most test labels were
@@ -36,16 +44,16 @@ Measured on 6 test matches that were never used for training or for choosing mod
 | four | 0.97 | 0.82 | 0.89 | 101 |
 | six | 0.98 | 0.89 | 0.93 | 44 |
 
-**Known weak spots**
+**Limitations**
 
-* **Leg bye is not solved.** The system finds 3 of 8 on the test matches, with 6 false alarms, 18 of 71 on the larger validation set, and 29 of 55 in a separate leg-bye test, where it raised no false alarm on 55 similar-looking singles. Examples are rare, and often nothing on screen shows what it was.
-* **Fast-cut highlights lose about half their deliveries**, probably because of the rule that stops replays counting twice.
+* **Leg byes are only partly solved**: 3 of 8 found on the test matches, with 6 false alarms, and 18 of 71 on the larger validation set. Often nothing on screen shows what it was.
+* **The test set is small**: the 95% interval of the macro-F1 is 0.72 to 0.85. It also holds more events than a real match, so full-match accuracy would differ.
+* **Fast-cut highlights lose about half their deliveries**, and an unfamiliar league scored lower on validation (0.72 against 0.85).
 * **The umpire-signal stream adds almost nothing** to the video model (0.716 against 0.714).
-* **The stock COCO detector tracks better** (IDF1 0.688, MOTA 0.790) but has no cricket roles. The tracking labels were
-  pre-labelled with a COCO model, which probably favours it.
-* The test set holds more events than a real match, so accuracy on a full match would differ.
+* **A stock COCO detector tracks better** (IDF1 0.688, MOTA 0.790), but it has no cricket roles.
 
-The [technical report](docs/technical_report.md) has the ablations, the failed experiments and the limitations.
+The [technical report](docs/technical_report.md) ([PDF](docs/technical_report.pdf)) has the method, ablations and limitations; the [appendix](docs/technical_appendix.md) has every experiment, including
+those that did not work.
 
 ## Demo videos
 
@@ -140,7 +148,7 @@ python scripts/build_labels.py --data $DATA
 python scripts/train_detector.py --config configs/detector.yaml model=yolo11m.pt imgsz=960
 python scripts/train_video.py --labels $DATA/labels/windows_all.csv --data $DATA --out runs/video/seed0 seed=0
 python scripts/train_pose.py --data $DATA --labels $DATA/labels/windows_all.csv --out runs/pose/seed0 seed=0
-# second look for leg byes: earlier round's models trained on with the hard negatives (report §5.2)
+# second look for leg byes: earlier round's models trained on with the hard negatives (appendix §5.2)
 python scripts/train_video.py --labels data/labels/windows_r7.csv --data $DATA --out runs/video/r7/seed0 seed=0 backbone=<earlier round>/seed0 lr=1e-5 head_lr=1e-4 epochs=8
 python scripts/eval_activity.py --video runs/video/seed{0,1,2} --pose runs/pose/seed{0,1,2} --truth $DATA/labels/windows.csv
 python scripts/eval_detector.py --data $DATA --weights weights/role_detector.pt --imgsz 960

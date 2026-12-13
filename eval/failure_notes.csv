@@ -13,3 +13,4 @@ nz_sl_t20i3_2023,9193,"The batters run two while neither batter's score changes.
 nz_sl_t20i3_2023,1489,"Probably a wrong test label, not a wrong prediction: the batter goes from 11 to 15 and the count of fours from 5 to 6. We left the label as it is, because correcting only the balls the model disagrees with would raise the score unfairly."
 nz_sl_t20i3_2023,12930,"A wicket attempt on the same ball: the stumps are broken and the umpire asks for a review. No wide signal in the frames shown; only the score (179 to 180) shows the extra run."
 nz_sl_t20i3_2023,4179,"The ball is not visible at the rope. A fielder throws something back from the edge, no umpire signal is shown, and the score has not changed yet in these frames."
+nz_sl_t20i3_2023,11688,"The ball hits the batter on the helmet and the batters run one: the team score goes from 158 to 159 and his own stays on 4. The umpire gives no signal in the frames shown."
