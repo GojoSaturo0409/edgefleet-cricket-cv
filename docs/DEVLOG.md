@@ -87,3 +87,7 @@ development" section is built from this file.
   14 found, 16 calls) and macro-F1 0.735 -> 0.785, threshold chosen leave-one-match-out. A provisional scoring run printed macro-F1 on the
   *unchecked* test labels (0.631 -> 0.646); it was not used for any choice.
 - **Last day runs unattended** (`hpc/finish.sbatch`): final scoring, rendering and demos once the `r2x` round ends; again only if round 3 wins on val by 17:15.
+- **Two extra test sets, planned before any model output on them was seen.** (1) 55 leg byes from 16 unused West Indies matches, each paired with the
+  nearest ball of the same innings that went for one run off the bat; ball list from Cricsheet, times marked by hand. Reported on its own as recall
+  and false-alarm rate, never mixed into the main test scores or used to choose a model. (2) Ball marks on two 10-minute spans (20% and 75% of the video)
+  of each full test match, because the mid-match spans of `mlc26_wf_miny` and `nz_sl_t20i3_2023` fell mostly in the innings break (1 and 3 balls).
