@@ -101,3 +101,4 @@ development" section is built from this file.
 - It replaces the current system only if validation macro-F1 rises by at least 0.02 over the current *type* of system (mean over the three main
   seeds, not the one shipped seed, which was picked for its score), wide, four and six do not drop by more than 0.02 each, and it wins in at least
   3 of the 5 validation matches. Last change 20:00.
+- Added 16:15, before any of its scores: round `r3s`, the round-3 data on a VideoMAE-B pre-trained on Something-Something v2 (motion) instead of Kinetics.
