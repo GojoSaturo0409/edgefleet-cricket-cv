@@ -22,6 +22,7 @@ import zlib
 from collections import Counter
 from pathlib import Path
 
+import cv2
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
@@ -91,6 +92,10 @@ class WindowDataset:
 
     def clip(self, r, variant: int) -> np.ndarray:
         f = self.path(r, variant, bool(self.cfg.mask_scorebug))
+        for g in (f, self.path(r, 0, bool(self.cfg.mask_scorebug))):   # packed by scripts/pack_clips.py for slow disks
+            if g.with_suffix(".jpg").exists():
+                im = cv2.imread(str(g.with_suffix(".jpg")))[:, :, ::-1]
+                return im.reshape(-1, self.cfg.size, self.cfg.size, 3).copy()
         if f.exists():
             return np.load(f)
         idx = self.indices(r, variant)

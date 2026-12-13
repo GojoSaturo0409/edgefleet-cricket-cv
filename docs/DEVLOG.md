@@ -102,3 +102,8 @@ development" section is built from this file.
   seeds, not the one shipped seed, which was picked for its score), wide, four and six do not drop by more than 0.02 each, and it wins in at least
   3 of the 5 validation matches. Last change 20:00.
 - Added 16:15, before any of its scores: round `r3s`, the round-3 data on a VideoMAE-B pre-trained on Something-Something v2 (motion) instead of Kinetics.
+- Changed 17:10, before any of its scores: round `r4x` (15 more matches) now starts from the three `r3x` models (8 epochs, learning rate 2e-5)
+  instead of from Kinetics (20 epochs). The first try was starved by a slow disk and would not have finished in time.
+- Added 16:57, before any of its scores: round `r5`, a leg-bye second look on clips of up to 18 s instead of 12 s, fine-tuned from the `r2x`
+  models. The idea came from the separate leg-bye test: in 15 of the 29 leg byes with a visible umpire signal, the marked stretch runs past 12 s.
+  That test is therefore not a blind test of `r5`.
