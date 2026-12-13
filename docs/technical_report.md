@@ -698,12 +698,14 @@ person checked the leg byes. The rules were fixed before any score was seen, and
 
 | 55 leg byes and 55 look-alike singles | leg byes found | 95% interval | singles wrongly called leg bye |
 |---|---|---|---|
-| main models only | 2 (4%) | 1–12% | 0 |
+| round-1 models only | 2 (4%) | 1–12% | 0 |
 | with the second look, earlier version | 16 (29%) | 19–42% | 0 (at most 7%) |
-| **with the second look (shipped)** | **25 (45%)** | 33–58% | **0** (at most 7%) |
+| second look with hard negatives and shifted clips | 25 (45%) | 33–58% | 0 (at most 7%) |
+| nine voting models, no second look | 5 (9%) | 4–20% | 0 (at most 7%) |
+| **nine voting models with the second look (shipped)** | **29 (53%)** | 40–65% | **0** (at most 7%) |
 
-So the second look does help, and it raised no false alarm here. More than half of the leg byes are still missed. The idea of the shifted clips came from looking
-at this very test, so the 45% is flattering; the choice itself was made on the validation matches. Half the balls in this test are leg byes, far more than in a match, so its numbers must not be
+So the second look does help, and it raised no false alarm here. Almost half of the leg byes are still missed. The idea of the shifted clips came from looking
+at this very test, so the scores of the last versions are flattering; the choice itself was made on the validation matches. Half the balls in this test are leg byes, far more than in a match, so its numbers must not be
 compared with the F1 scores above.
 
 Class-balanced sampling is used in all our video training. We did not run a version without it, so we make no claim
@@ -824,7 +826,7 @@ settings count frames and were tuned for 25–30 fps (§8).
 ## 8. Limitations
 
 **Leg byes are not solved.** There are few examples, and what decides them is rarely on screen. A lower threshold, a stronger umpire signal and a
-second-stage classifier on frozen features did not help on validation. A second set of models, trained on more matches and looking at each ball four times, did (§5.2), but most leg byes are still missed and two in three leg-bye calls on test are wrong.
+second-stage classifier on frozen features did not help on validation. A second set of models, trained on more matches and looking at each ball four times, did (§5.2), but on validation three in four leg byes are still missed, and two in three leg-bye calls on test are wrong.
 
 **The data is small and unbalanced.** The test set is 6 matches, and leg byes are rare in real cricket, so the scores of the rare classes are uncertain. We
 give the number of examples with every score for that reason.

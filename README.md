@@ -38,7 +38,7 @@ Measured on 6 test matches that were never used for training or for choosing mod
 
 **Known weak spots**
 
-* **Leg bye is not solved.** The system finds 3 of 8 on the test matches, with 6 false alarms, 18 of 71 on the larger validation set, and @LB@ of 55 in a separate leg-bye test, where it raised no false alarm on 55 similar-looking singles. Examples are rare, and often nothing on screen shows what it was.
+* **Leg bye is not solved.** The system finds 3 of 8 on the test matches, with 6 false alarms, 18 of 71 on the larger validation set, and 29 of 55 in a separate leg-bye test, where it raised no false alarm on 55 similar-looking singles. Examples are rare, and often nothing on screen shows what it was.
 * **Fast-cut highlights lose about half their deliveries**, probably because of the rule that stops replays counting twice.
 * **The umpire-signal stream adds almost nothing** to the video model (0.716 against 0.714).
 * **The stock COCO detector tracks better** (IDF1 0.688, MOTA 0.790) but has no cricket roles. The tracking labels were

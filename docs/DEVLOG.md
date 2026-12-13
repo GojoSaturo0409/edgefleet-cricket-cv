@@ -193,3 +193,4 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   leg bye unchanged at 0.353 (3 of 8, 6 false alarms). Third and last complete system scored on test.
 - **22:24, results of the last leg-bye round.** `r12` with two seeds (the third was stopped to free the GPUs): second look by `r12` 0.701, 16 found of 59 calls; mean with `r7` 0.716, interval touches zero; second look on *four* as well
   0.720, 19 found of 42 calls, interval from 0.000. None passes. In the main decision `r7` + `r12` gives 0.753 against 0.748 shipped: nearly the same, and out of the choice since 22:13. The late clips were not finished: the job was stopped for the final renders.
+- **22:36, separate leg-bye test with nine voting models:** 29 of 55 found (53%, before 25), no false alarm on the 55 singles. Without the second look the nine models find 5.
