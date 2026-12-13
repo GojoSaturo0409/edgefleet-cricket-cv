@@ -55,7 +55,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--runs", type=Path, required=True)
     ap.add_argument("--labels", type=Path, required=True)
-    ap.add_argument("--rounds", nargs="+", default=["main", "r2", "r2x", "r3x", "r3s", "r4x", "r5"])
+    ap.add_argument("--rounds", nargs="+", default=["main", "r2", "r2x", "r3x", "r3s", "r4x", "r5", "r7", "r8"])
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     Y = {(r["match_id"], r["delivery_id"]): OUTCOMES.index(r["label"]) for r in csv.DictReader(open(a.labels))
@@ -73,7 +73,7 @@ def main() -> None:
     f0, a0 = np.mean([f1s(y, q) for q in ref], 0), np.mean([acc(q) for q in ref], 0)
     rows = []
     for m in P:
-        if m == "r5":   # trained as a second look only
+        if m in ("r5", "r8"):   # trained as a second look only
             continue
         for s in P:
             if s == "main":

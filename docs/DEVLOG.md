@@ -107,3 +107,20 @@ development" section is built from this file.
 - Added 16:57, before any of its scores: round `r5`, a leg-bye second look on clips of up to 18 s instead of 12 s, fine-tuned from the `r2x`
   models. The idea came from the separate leg-bye test: in 15 of the 29 leg byes with a visible umpire signal, the marked stretch runs past 12 s.
   That test is therefore not a blind test of `r5`.
+- Added 17:55, before any of their scores: rounds `r7` and `r8`, both aimed at leg byes, after outside advice (below).
+
+### 13 Dec, 18:25: leg byes, third attempt
+Outside reviewers suggested separating the cues. What we tried, all compared on validation with the rule above:
+- **Signal times for the 158 training leg byes**, found by a vision model from the video and the score graphic, for training only
+  (`data/labels/leg_bye_signals_train.csv`). 20 of the 158 are not leg byes (the run went to the batter, or no run was scored) and 2 are unclear.
+  All 22 are left out of `r7` and `r8`. The signal is visible in 65, typically 10 s after the ball; in 9 it comes later than 12 s.
+- **`r7`, hard negatives:** the `r4x` models trained on for 8 epochs with the 500 normals they find most like a leg bye. The first seed has
+  val macro-F1 0.789, the best single model so far.
+- **`r8`, batter crop:** 13 of 16 frames are a 500-pixel crop around the batter, 7 of them within 1 s of the sharpest sound. Val macro-F1 is about 0.60.
+- **Knee tap:** a frame-level classifier on the poses of every person, up to 22 s after the ball. Average precision on val leg byes
+  0.14, against 0.05 for the umpire-signal model and 0.41 for the `r2x` video models. Only 34 of the 65 signals gave usable poses.
+- **Bat or pad sound:** AudioSet features around the sharpest sound: AUC 0.65 on other training matches, 0.68 on val. Too weak to use.
+- **Fusion rules:** noisy-or (0.796) and "the signal can only raise a class" (0.800) are worse than the product (0.820).
+- Adding the knee tap or the sound to the second look changes macro-F1 by less than 0.005, which is one ball.
+- The 18 s round `r5` was stopped after the first minutes to free its GPUs for `r7` and `r8`; it has no scores.
+- The training script prints test macro-F1 on the *unchecked* labels when a model finishes. For `r4x` seed 1 this was seen (0.623). It was not used for any choice.

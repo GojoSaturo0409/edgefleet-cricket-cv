@@ -53,8 +53,8 @@ def main() -> None:
     seeds = lambda kind, r: sorted(p.parent for p in (a.runs / kind / r).glob("seed*/pred_test.csv"))  # noqa: E731
     V, S, G = seeds("video", c["main"]), seeds("video", c["look"]), seeds("pose", "main")
     assert len(V) == len(S) == len(G) == 3
-    copy_half(V, a.models / "videomae_outcome", {"round": c["main"], "extend_clip": c["main"][-1] in "xs"})
-    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "extend_clip": c["look"][-1] in "xs5",
+    copy_half(V, a.models / "videomae_outcome", {"round": c["main"], "extend_clip": c["main"][-1] in "xs7"})
+    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "extend_clip": c["look"][-1] in "xs57",
                                                   "max_s": 18.0 if c["look"] == "r5" else 12.0, "val": c})
     shutil.rmtree(a.models / "pose_gru", ignore_errors=True)
     for d in G:
