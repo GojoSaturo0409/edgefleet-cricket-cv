@@ -149,7 +149,7 @@ python scripts/build_labels.py --data $DATA
 python scripts/train_detector.py --config configs/detector.yaml model=yolo11m.pt imgsz=960
 python scripts/train_video.py --labels $DATA/labels/windows_all.csv --data $DATA --out runs/video/seed0 seed=0
 python scripts/train_pose.py --data $DATA --labels $DATA/labels/windows_all.csv --out runs/pose/seed0 seed=0
-# second look for leg byes: earlier round's models trained on with the hard negatives (appendix §5.2)
+# r7 (second look for leg byes, also votes in the main decision): earlier round's models trained on with the hard negatives (appendix §5.2)
 python scripts/train_video.py --labels data/labels/windows_r7.csv --data $DATA --out runs/video/r7/seed0 seed=0 backbone=<earlier round>/seed0 lr=1e-5 head_lr=1e-4 epochs=8
 python scripts/eval_activity.py --video runs/video/seed{0,1,2} --pose runs/pose/seed{0,1,2} --truth $DATA/labels/windows.csv
 python scripts/eval_detector.py --data $DATA --weights weights/role_detector.pt --imgsz 960

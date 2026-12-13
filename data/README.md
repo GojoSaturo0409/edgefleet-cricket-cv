@@ -22,8 +22,8 @@ Section 4 says exactly where.
 * **Variety:** men's and women's; T20I, ODI, Test and domestic or franchise T20; day and day-night; coloured kit and
   whites; one club stream with lower production values; one 2012 broadcast at lower resolution.
 * **Also listed:** 63 more matches, outside the 58.
-  * `r4_*` (15 West Indies matches, 61.8 h): extra training data for the leg-bye second look only.
-  * `cpl_*` (21 Caribbean Premier League matches, split `val2`): second validation set, used only for the last choice between versions. 18 of them, 74.8 h, were labelled in time.
+  * `r4_*` (15 West Indies matches, 61.8 h): extra training data for the later video models (`r3x` and `r7`), which vote in the main decision; `r7` also does the second look for leg byes.
+  * `cpl_*` (21 Caribbean Premier League matches, split `val2`): second validation set, used only to choose between versions, never for training. 18 of them, 74.8 h, were labelled in time.
   * `lb_*` (16, split `legbye_test`): a separate leg-bye test.
   * `r6_*` (11): listed for a last training round that was not run.
 * **Skew:** 33 of the 58 videos are Sky UK broadcasts.
@@ -128,7 +128,7 @@ Labelled delivery windows:
 | **matches with labels** | **13 of 21** | **32 of 47** | **5** | **6** |
 
 * Round 1 lost 8 matches because their score bug could not be read. Of the 26 round-2 videos, 19 gave labels.
-* The leg-bye second look was trained on both rounds and the `r4_*` matches (158 leg byes), then on a small set of 1,636 clips: 136 leg byes (22 were dropped because a vision model judged the clip wrong), 200 wides, 300 fours, 150 sixes
+* The `r7` models (second look for leg byes, and a vote in the main decision) were trained on both rounds and the `r4_*` matches (158 leg byes), then on a small set of 1,636 clips: 136 leg byes (22 were dropped because a vision model judged the clip wrong), 200 wides, 300 fours, 150 sixes
   and 850 normals, 500 of them picked because an earlier model found them most like a leg bye.
 * The second validation set (`cpl_*`) has 3,781 deliveries in the five classes: 2,920 normal, 363 fours, 271 sixes, 170 wides and 57 leg byes. 3,766 of them were scored.
 * Earlier versions of the second look used both rounds with at most 4,222 of the normal deliveries.
@@ -146,7 +146,7 @@ Camera views: `labels/views.csv` holds 7,639 frames from the 26 round-1 train an
 | `sources.csv` | every video: URL, channel, match details, split |
 | `labels/windows.csv` | every labelled delivery window: frames, times, label and who or what set it. Round-2 training matches start with `r2_`; the main models use the other training matches |
 | `labels/windows_r2x.csv` | training rows for the earlier version of the leg-bye second look: both rounds, longer clips, at most 4,222 normals |
-| `labels/windows_r7.csv` | training rows of the shipped leg-bye second look, with the hard negatives |
+| `labels/windows_r7.csv` | training rows of the shipped `r7` models (second look and main vote), with the hard negatives |
 | `labels/windows_val2.csv` | second validation set, 18 Caribbean Premier League matches |
 | `labels/verified/` | reviewed val and test outcomes, with the first guess next to each |
 | `labels/role_corrections/` | reviewed test boxes and roles |
