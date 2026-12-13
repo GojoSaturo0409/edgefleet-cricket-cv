@@ -144,3 +144,6 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
 - The test set has now been scored with this family of models. It plays no part in the choice, and if the system changes both test scores are reported.
 - Umpire image crops (DINOv2 features of person crops at the marked knee taps, logistic regression): average precision 0.63 to 0.67 at telling taps from other crops in unseen
   training matches, but only 0.08 to 0.14 per ball on val. Not used: too many other poses look like a tap.
+- **Written commentary, side experiment** (`scripts/experiments/commentary_text.py`): 38,133 balls of 155 T20 and one-day matches from a public commentary collection,
+  TF-IDF + logistic regression, five folds by match. Macro-F1 0.78, leg-bye F1 0.44 (precision 0.71, recall 0.32). With the words that name an outcome removed: 0.72 and 0.31.
+  Only 26% of leg-bye texts say "leg bye". We have no video of these matches, so it cannot be combined with the video models or compared with their scores. Not used.

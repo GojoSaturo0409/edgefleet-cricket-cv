@@ -54,6 +54,7 @@ Section 4 says exactly where.
 | Umpire-Action-Detection (GitHub, pragadheeshadhi) | – | no licence | considered, not used: body points for leg-bye signals, not from broadcasts |
 | LCric (Agarwal et al., 2023) | – | no licence stated | considered, not used: links to 131 New Zealand domestic videos, mostly four-day matches, which look unlike our T20 and one-day footage |
 | CUAVd umpire postures | – | no public download found | considered, not used |
+| Ball-by-ball commentary 2024-25 (GitHub, AmitBhowmick01) | – | Apache-2.0 | text only, no video: one side experiment (`docs/DEVLOG.md`), not in the pipeline |
 | CricBench (HF) | – | Apache-2.0 | considered, not used: one match, 6 leg byes, 3 of them verified |
 | Cricket_Delivery_Videos (HF) | – | Apache-2.0 | considered, not used: no leg-bye or wide labels |
 
