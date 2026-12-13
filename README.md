@@ -50,12 +50,12 @@ The [technical report](docs/technical_report.md) has the ablations, the failed e
 
 ## Demo videos
 
-All from test matches. These are balls the pipeline got right, so they show the output, not the typical accuracy.
+All from matches no model was trained on: the six test matches, and for the leg bye the separate leg-bye test. These are balls the pipeline got right, so they show the output, not the typical accuracy.
 
 | video | what it shows | confidence |
 |---|---|---|
 | [demo_wide.mp4](samples/videos/demo_wide.mp4) | wide, with the umpire's signal | 0.98 |
-| [demo_legbye.mp4](samples/videos/demo_legbye.mp4) | leg bye; the model finds few of these | 0.92 |
+| [demo_legbye.mp4](samples/videos/demo_legbye.mp4) | leg bye, with the umpire tapping his raised knee; the model finds few of these | 0.95 |
 | [demo_four.mp4](samples/videos/demo_four.mp4) | four, with the umpire's signal | 0.99 |
 | [demo_six.mp4](samples/videos/demo_six.mp4) | six | 0.97 |
 | [demo_full_over.mp4](samples/videos/demo_full_over.mp4) | five balls in a row, plus a replay counted as a ball: four right, one dot ball wrongly called a four (0.57) | |

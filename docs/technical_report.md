@@ -741,7 +741,7 @@ Pass 2 is the bottleneck. These runs shared their node with training jobs, so th
 
 ## 6. Qualitative results and failure analysis
 
-The demo videos are all from **test matches**: `samples/videos/demo_wide.mp4`, `demo_legbye.mp4`,
+The demo videos are all from matches **no model was trained on** (the six test matches; the leg bye is from the separate leg-bye test): `samples/videos/demo_wide.mp4`, `demo_legbye.mp4`,
 `demo_four.mp4`, `demo_six.mp4` and `demo_full_over.mp4`. Each pick is described in `samples/videos/demos.json`.
 
 ![Six output frames from two test matches](figures/outputs.jpg)

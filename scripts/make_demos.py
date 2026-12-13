@@ -5,6 +5,8 @@ For each scenario (wide, leg_bye, boundary_four, boundary_six) choose the delive
 (2) correctly predicted according to the person-checked label (data/labels/verified/*.csv), else the Cricsheet scorecard,
 (3) highest outcome_conf. Cut [start - pre, end + post] (+ the banner) from output.mp4, re-encode to 720p-ish
 H.264 under the size cap. Also cut demo_full_over.mp4: the longest run of >= 6 consecutive deliveries.
+With --legbye-run, the leg-bye demo comes from a run on a clip of the separate leg-bye test (split legbye_test, also never trained on),
+so that the umpire's signal can be shown: the best correct call in the main test matches does not show it.
 Writes samples/videos/demos.json describing every pick (match, times, predicted vs verified label) for the README.
 
 python scripts/make_demos.py --runs $RUNS/infer_test/<tag> [--pre 2 --post 4 --max-mb 24]
@@ -55,6 +57,8 @@ def main() -> None:
     ap.add_argument("--runs", type=Path, required=True, help="dir with <match>/{events.json,output.mp4}")
     ap.add_argument("--out", type=Path, default=ROOT / "samples/videos")
     ap.add_argument("--weak-labels", type=Path)
+    ap.add_argument("--legbye-run", type=Path, help="run folder named after its match, made with infer.py --start --duration")
+    ap.add_argument("--legbye-offset", type=float, default=0.0, help="the --start of that run")
     ap.add_argument("--pre", type=float, default=2.0)
     ap.add_argument("--post", type=float, default=4.0)
     ap.add_argument("--max-mb", type=float, default=24.0)
@@ -89,6 +93,16 @@ def main() -> None:
                            "end_s": round(e, 2), "predicted": oc, "conf": conf,
                            "verified_label": ver.get((m, d["start_frame"])), "scorecard_label": card.get((m, d["start_frame"])), "size_mb": round(mb, 1)}
         print(SCEN[oc], picks[SCEN[oc]])
+    if a.legbye_run:
+        ev, m = json.loads((a.legbye_run / "events.json").read_text()), a.legbye_run.name
+        d = next(x for x in ev["deliveries"] if x["outcome"] == "leg_bye")
+        assert split[m] == "legbye_test"
+        s, e = max(0.0, d["start_s"] - a.pre), d["end_s"] + 2.0
+        mb = cut(a.legbye_run / "output.mp4", a.out / "demo_legbye.mp4", s, e, a.max_mb)
+        picks["demo_legbye"] = {"match": m, "split": "legbye_test", "delivery_id": d["delivery_id"], "start_s": round(s, 2), "end_s": round(e, 2),
+                                "run_starts_at_s": a.legbye_offset, "predicted": "leg_bye", "conf": d["outcome_conf"], "verified_label": None,
+                                "scorecard_label": "leg_bye", "size_mb": round(mb, 1)}
+        print("demo_legbye", picks["demo_legbye"])
     # Full over: longest run of consecutive windows (gap < 60 s) in any test match, first 6 deliveries of it.
     best = None
     for m, ev in runs.items():

@@ -12,16 +12,17 @@
     "size_mb": 4.0
   },
   "demo_legbye": {
-    "match": "eng_pak_t20i",
-    "split": "test",
-    "delivery_id": 20,
-    "start_s": 690.33,
-    "end_s": 698.86,
+    "match": "lb_1373583",
+    "split": "legbye_test",
+    "delivery_id": 0,
+    "start_s": 15.02,
+    "end_s": 31.03,
+    "run_starts_at_s": 6080.0,
     "predicted": "leg_bye",
-    "conf": 0.9189,
+    "conf": 0.9525,
     "verified_label": null,
     "scorecard_label": "leg_bye",
-    "size_mb": 1.3
+    "size_mb": 2.9
   },
   "demo_four": {
     "match": "wi_pak_t20i_2025",
