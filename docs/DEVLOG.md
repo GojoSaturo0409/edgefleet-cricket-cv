@@ -60,3 +60,12 @@ development" section is built from this file.
 - `configs/infer.yaml` now defaults to our trained models and stops early if they are missing. Before, the README command silently
   ran the COCO + rules baseline.
 - Test labels, role corrections, track IDs and release marks imported. Most were suggested by an AI assistant and checked by a person.
+- **Leg bye, tried on val and not shipped.** Three-seed averaging (leg-bye F1 0.22) and a lower leg-bye threshold (0.21) do not help.
+  Second stage on "normal" predictions: logistic regression on frozen DINOv2-small features, 104 train leg byes against 1,500 normals,
+  8-fold CV grouped by match: AUC 0.76, AP 0.18 (chance 0.065). On val, every threshold up to 0.9 lowers macro-F1; 0.95 flips
+  5 clips and gains +0.007, which is one more leg bye found and four false alarms.
+- Cause, from stills of 13 val leg byes: a clear umpire signal in 1 of 13, and 3 windows under 3 s. In train, 31% of leg-bye windows
+  are under 5 s against 5% of wides and fours.
+- Public data checked: CricBench has 6 leg byes (one match, 3 of them verified, all in its test split); Cricket_Delivery_Videos has none.
+- `promote_round.py`: round 2 must raise val macro-F1 and may not lower normal, wide, four or six by more than 0.02. Set before
+  round 2 finished training.

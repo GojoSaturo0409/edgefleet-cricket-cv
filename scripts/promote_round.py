@@ -2,6 +2,7 @@
 """Replace $RUNS/{video,pose}/main by another training round if that round is better on VALIDATION (test is never read).
 
 Score = mean over seeds of the macro-F1 on the val windows both rounds predicted, with the current val labels.
+Guardrail: the mean F1 of normal, wide, four and six may not drop by more than --max-drop (leg_bye, 14 val clips, is too noisy).
 Each stream is decided on its own; the replaced round is kept as <stream>/before_<new>. Result: $RUNS/promotion.json
 """
 import argparse
@@ -27,6 +28,7 @@ def main() -> None:
     ap.add_argument("--runs", type=Path, required=True)
     ap.add_argument("--labels", type=Path, required=True)
     ap.add_argument("--new", default="r2")
+    ap.add_argument("--max-drop", type=float, default=0.02)
     a = ap.parse_args()
     y = {(r["match_id"], r["delivery_id"]): OUTCOMES.index(r["label"]) for r in csv.DictReader(open(a.labels))
          if r["split"] == "val" and r["label"] in OUTCOMES}
@@ -38,10 +40,13 @@ def main() -> None:
             continue
         K = sorted(set(y).intersection(*old, *new))
         t = [y[k] for k in K]
-        sc = [[f1_score(t, [p[k] for k in K], average="macro", labels=range(len(OUTCOMES)), zero_division=0) for p in P]
-              for P in (old, new)]
-        up = bool(np.mean(sc[1]) > np.mean(sc[0]))
-        res[s] = {"promoted": up, "n_val": len(K), "main": sc[0], a.new: sc[1]}
+        f = np.array([[f1_score(t, [p[k] for k in K], average=None, labels=range(len(OUTCOMES)), zero_division=0) for p in P]
+                      for P in (old, new)])  # round x seed x class
+        macro, cls = f.mean(2), f.mean(1)
+        hurt = [o for o, d in zip(OUTCOMES, cls[0] - cls[1]) if o != "leg_bye" and d > a.max_drop]
+        up = bool(macro[1].mean() > macro[0].mean() and not hurt)
+        res[s] = {"promoted": up, "n_val": len(K), "main": macro[0].tolist(), a.new: macro[1].tolist(), "dropped_too_much": hurt,
+                  "per_class": {o: {"main": float(cls[0][i]), a.new: float(cls[1][i])} for i, o in enumerate(OUTCOMES)}}
         if up:
             (a.runs / s / "main").rename(a.runs / s / f"before_{a.new}")
             (a.runs / s / a.new).rename(a.runs / s / "main")
