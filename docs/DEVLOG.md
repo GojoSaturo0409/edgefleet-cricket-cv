@@ -181,3 +181,5 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
 - **21:58, full candidate list of the last round, before any score:** `r7@4` on *normal* and *four*; `r12@4`; mean of `r7@4` and `r12@4`; `r7@4` with the late clips; the last three each on *normal* only and on
   *normal* and *four*. `r12` scores for a CPL match come only from the models that did not train on it; for the five first validation matches, which neither half trained on, they are the mean of both halves.
   These are more tries on validation matches that were already used for earlier choices, so a gain here will look a little larger than it is.
+- **22:02, still before any score:** `r12` gets a third seed if it finishes in time, because the shipped models are three-seed means. The scorer runs once with all seeds that are complete at 22:52; two-seed numbers are
+  not used to decide.
