@@ -261,9 +261,9 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
         video_p = video_model.predict(info.path, w.start, ends[n], w.fpv_end) if video_model else None
         outcome, conf, p = combine(pose_p, video_p, fusion, cfg.activity.min_signal_conf)
         second = None
-        if leg_bye and outcome == "normal" and int(np.argmax(p)) == OUTCOMES.index("normal"):
+        if leg_bye and outcome in leg_bye.corrects and outcome == OUTCOMES[int(np.argmax(p))]:
             second = leg_bye.p_leg_bye(info.path, w.start, w.end, w.fpv_end, after[n], info.fps)
-            p = leg_bye_stage(p, second, leg_bye.threshold)
+            p = leg_bye_stage(p, second, leg_bye.threshold, leg_bye.corrects)
             outcome, conf = OUTCOMES[int(np.argmax(p))], float(p.max())
         sig_frame = pose["frames"][w.delivery_id][sig_idx] if sig_idx is not None else None
         out.append({

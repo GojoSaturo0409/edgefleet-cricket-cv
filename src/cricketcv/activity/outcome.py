@@ -38,14 +38,15 @@ def combine(pose_p: np.ndarray | None, video_p: np.ndarray | None, fusion=None, 
     return OUTCOMES[k], float(p[k]), p
 
 
-def leg_bye_stage(p: np.ndarray, p_leg_bye: float, threshold: float) -> np.ndarray:
-    """Second look at deliveries the main model calls normal: become leg_bye if a second model gives it > threshold.
+def leg_bye_stage(p: np.ndarray, p_leg_bye: float, threshold: float, corrects: tuple[str, ...] = ("normal",)) -> np.ndarray:
+    """Second look at deliveries the main model calls normal (or another class in `corrects`): become leg_bye if a second model
+    gives it > threshold.
 
-    Every other prediction is returned untouched, so wide, four and six cannot change. The new leg_bye confidence is the
+    Every other prediction is returned untouched. The new leg_bye confidence is the
     second model's own probability, raised only as far as needed to be the largest class."""
-    n, b = OUTCOMES.index("normal"), OUTCOMES.index("leg_bye")
+    b = OUTCOMES.index("leg_bye")
     p = np.asarray(p, float)
-    if int(np.argmax(p)) != n or p_leg_bye <= threshold:
+    if OUTCOMES[int(np.argmax(p))] not in corrects or p_leg_bye <= threshold:
         return p
     q = p.copy()
     q[b] = 0.0

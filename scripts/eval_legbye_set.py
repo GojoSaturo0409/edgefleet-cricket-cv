@@ -77,7 +77,7 @@ def run(a) -> None:
             d = D[i]
             main_p = [d["stream_probs"]["video"][x] for x in OUTCOMES]
             # without the second stage a ball that reached it was "normal"
-            o |= {"pred": d["outcome"], "pred_main": "normal" if "leg_bye_stage" in d["stream_probs"] else d["outcome"],
+            o |= {"pred": d["outcome"], "pred_main": OUTCOMES[int(np.argmax(main_p))] if "leg_bye_stage" in d["stream_probs"] else d["outcome"],
                   "p_second": d["stream_probs"].get("leg_bye_stage"), "p_main": round(float(np.array(main_p)[OUTCOMES.index("leg_bye")]), 4)}
         out.append(o)
     a.out.mkdir(parents=True, exist_ok=True)

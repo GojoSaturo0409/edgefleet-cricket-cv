@@ -198,6 +198,11 @@ class LegByeModel:
         return float(max(np.mean([m.predict(video, start, end, fpv_end, ph)[k] for m in self.models]) for ph in self.phases))
 
     @property
+    def corrects(self) -> tuple[str, ...]:
+        """Calls of the main models that the second look may change to leg bye."""
+        return tuple(self.meta.get("corrects", ["normal"]))
+
+    @property
     def phases(self) -> list[float]:
         return self.meta.get("phases", [0.5])
 

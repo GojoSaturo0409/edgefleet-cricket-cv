@@ -56,7 +56,7 @@ def main() -> None:
     S = [d for r in c["look"].split("@")[0].split("+") for d in seeds("video", r)]
     assert len(V) == len(G) == 3 and len(S) in (3, 6)
     copy_half(V, a.models / "videomae_outcome", {"round": c["main"], "extend_clip": c["main"][-1] in "xs7"})
-    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "extend_clip": c["look"] != "r2", **({"phases": [0.125, 0.375, 0.625, 0.875]} if "@4" in c["look"] else {}),
+    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "corrects": c.get("corrects", ["normal"]), "extend_clip": c["look"] != "r2", **({"phases": [0.125, 0.375, 0.625, 0.875]} if "@4" in c["look"] else {}),
                                                   "max_s": 12.0, "val": c})
     shutil.rmtree(a.models / "pose_gru", ignore_errors=True)
     for d in G:
@@ -77,7 +77,7 @@ def main() -> None:
     v, g = (np.array([[p[k] for k in K] for p in x]) for x in P)
     s = np.max([np.mean([[p[k][LB] for k in K] for p in x], 0) for x in L], 0)
     avg = fusion.predict_proba(np.concatenate([v.mean(0), g.mean(0)], 1))
-    look = lambda b: np.stack([leg_bye_stage(p, q, c["threshold"]) for p, q in zip(b, s)])  # noqa: E731
+    look = lambda b: np.stack([leg_bye_stage(p, q, c["threshold"], tuple(c.get("corrects", ["normal"]))) for p, q in zip(b, s)])  # noqa: E731
     rows = {"averaged models x umpire signal": avg, "shipped: averaged models + leg-bye stage": look(avg)}
     with open(a.out / "activity_ablation.csv", "a", newline="") as f:
         for n, p in rows.items():

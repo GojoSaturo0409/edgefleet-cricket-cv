@@ -41,3 +41,10 @@ def test_banner_stays_inside_its_window():
         a, b = banner_span({"start_frame": 0, "end_frame": 300, "umpire_signal_frame": sig}, 75)
         assert 0 <= a < b <= 300 and b - a == 75
     assert banner_span({"start_frame": 10, "end_frame": 60, "umpire_signal_frame": None}, 75) == (10, 60)
+
+
+def test_can_also_correct_a_four_when_allowed():
+    p = np.array([0.1, 0.0, 0.1, 0.8, 0.0])
+    assert np.array_equal(leg_bye_stage(p, 0.9, 0.5), p)
+    q = leg_bye_stage(p, 0.9, 0.5, ("normal", "boundary_four"))
+    assert int(np.argmax(q)) == 2 and abs(q.sum() - 1) < 1e-9
