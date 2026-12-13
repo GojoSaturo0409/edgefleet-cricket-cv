@@ -19,9 +19,9 @@ Measured on 6 test matches that were never used for training or for choosing mod
 
 | component | metric | value |
 |---|---|---|
-| delivery outcome, 5 classes (406 deliveries) | macro-F1, mean ± std of 3 seeds | 0.744 ± 0.001 |
-| | shipped model: macro-F1 / accuracy / ECE | 0.743 / 0.884 / 0.046 |
-| delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1, mean ± std · shipped model | 0.722 ± 0.004 · 0.717 |
+| delivery outcome, 5 classes (406 deliveries) | macro-F1 / accuracy / ECE | 0.741 / 0.892 / 0.041 |
+| | single models instead of averages: macro-F1, mean ± std of 3 seeds | 0.744 ± 0.001 |
+| delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1 / accuracy | 0.715 / 0.904 |
 | delivery detection, 5 full matches | recall | 164 of 168 (0.976) |
 | delivery detection, fast-cut highlights video | recall | 44 of 86 |
 | delivery detection, all 6 | precision | 0.816 |
@@ -31,11 +31,11 @@ Measured on 6 test matches that were never used for training or for choosing mod
 
 | outcome | precision | recall | F1 | test deliveries |
 |---|---|---|---|---|
-| normal | 0.86 | 0.98 | 0.91 | 218 |
-| wide | 1.00 | 0.74 | 0.85 | 35 |
-| **leg bye** | 0.50 | 0.13 | **0.20** | **8** |
-| four | 0.89 | 0.81 | 0.85 | 101 |
-| six | 1.00 | 0.82 | 0.90 | 44 |
+| normal | 0.87 | 0.99 | 0.92 | 218 |
+| wide | 0.96 | 0.74 | 0.84 | 35 |
+| **leg bye** | 0.33 | 0.13 | **0.18** | **8** |
+| four | 0.92 | 0.83 | 0.88 | 101 |
+| six | 0.97 | 0.82 | 0.89 | 44 |
 
 **Known weak spots**
 
