@@ -30,6 +30,5 @@ set -e
 python scripts/resolve_matches.py --data $D --cricsheet $R/data/public/cricsheet | grep -v "no windows"
 python scripts/build_labels.py --data $D --out $D/labels/r6.csv >/dev/null
 python scripts/extend_clips.py --data $D --labels r6.csv --out r6x.csv --thin-normals
-sed -i 's/,val2,/,val,/' $D/labels/r6x.csv   # the clip cache only knows train, val and test
 python scripts/train_video.py --labels $D/labels/r6x.csv --data $D --cache $D/clip_cache_x --out $O/cfg/_c6 cache_only=true workers=$(( SLURM_CPUS_PER_TASK * 2 / 3 ))
 chmod -R a+rX $D; echo "ROUND 6 PREP DONE $D $(date +%T)"

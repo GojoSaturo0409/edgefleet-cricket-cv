@@ -49,7 +49,7 @@ def read_labels(paths: list[str]) -> list[dict]:
             if lab not in OUTCOMES:
                 continue  # wicket / no_ball / not_delivery / unlabeled are excluded from the 5-class task
             r["label"] = lab
-            r["split"] = split[r["match_id"]]
+            r["split"] = split[r["match_id"]].replace("val2", "val")   # the second validation set is labelled in files of its own
             rows.append(r)
     return rows
 
