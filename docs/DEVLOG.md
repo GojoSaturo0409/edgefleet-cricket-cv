@@ -49,3 +49,14 @@ development" section is built from this file.
   fitted on 252 marked train images (AI-assisted marks): label macro-F1 on marked val people 0.42 -> 0.90. In the pipeline a
   missing pitch no longer forces "other", and NMS is class-agnostic (~9% of boxes were second boxes on the same person).
 - Data node moved gnode049 -> gnode074 (3 free GPUs). All outcome models are being retrained on the new labels.
+
+## 2026-12-13 (Sun, morning) — audit before the freeze
+- **Wrong detector shipped.** The detector retrained on the new role labels was trained on gnode049 and never reached the data
+  node, so every test run so far used the old one. `select_models.py` now prefers `detector_r2`. Same test images: mAP@50 0.538 -> 0.842.
+- **Round 2 was never trained.** Its prep job finished its work but was flagged out-of-memory, and SLURM cancelled the training
+  behind it. Resubmitted on the cached data; it replaces round 1 only if better on val.
+- **Pitch geometry off.** With the retrained detector the prior lowers role F1 on 60 marked val images (0.882 -> 0.788; with track
+  vote 0.868). Track vote + one-per-role assignment without it: 0.916. Now the default; COCO weights still use the prior.
+- `configs/infer.yaml` now defaults to our trained models and stops early if they are missing. Before, the README command silently
+  ran the COCO + rules baseline.
+- Test labels, role corrections, track IDs and release marks imported. Most were suggested by an AI assistant and checked by a person.

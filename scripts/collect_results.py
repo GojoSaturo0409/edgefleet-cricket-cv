@@ -43,11 +43,11 @@ def main() -> None:
     if m := js("segmentation_metrics.json"):
         g, r = m["gt_marks"], m["review_precision"]
         L += [f"**Delivery detection**: recall {g['recall']:.3f}, precision {g['precision']:.3f} on {g.get('gt', 0)} "
-              f"hand-marked deliveries; {r['precision']:.3f} of {r['reviewed']} reviewed windows were real deliveries", ""]
+              f"person-marked deliveries; {r['precision']:.3f} of {r['reviewed']} reviewed windows were real deliveries", ""]
     else:
         pending.append("delivery detection")
     if m := js("detection_metrics.json"):
-        L += [f"**Role detector** ({m['images']} hand-corrected images): mAP@50 {m['map50']:.3f}, "
+        L += [f"**Role detector** ({m['images']} person-reviewed images, AI pre-corrected): mAP@50 {m['map50']:.3f}, "
               f"mAP@50-95 {m['map50_95']:.3f}", ""]
     else:
         pending.append("role detector")

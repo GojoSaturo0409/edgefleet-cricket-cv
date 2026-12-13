@@ -1,0 +1,124 @@
+{
+  "split": "test",
+  "criterion": "GT release inside predicted FPV shot +-1.0s (one-to-one)",
+  "gt_marks": {
+    "per_match": {
+      "nz_sl_t20i3_2023": {
+        "span_s": [
+          6420.8,
+          7020.8
+        ],
+        "gt": 3,
+        "pred": 3,
+        "tp": 3,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 1.0,
+        "precision": 1.0
+      },
+      "eng_pak_t20i": {
+        "span_s": [
+          5327.6,
+          5927.6
+        ],
+        "gt": 14,
+        "pred": 15,
+        "tp": 13,
+        "fp": 2,
+        "duplicates": 0,
+        "recall": 0.9285714285714286,
+        "precision": 0.8666666666666667
+      },
+      "engw_nzw_t20i": {
+        "span_s": [
+          4543.8,
+          5143.8
+        ],
+        "gt": 16,
+        "pred": 16,
+        "tp": 15,
+        "fp": 1,
+        "duplicates": 0,
+        "recall": 0.9375,
+        "precision": 0.9375
+      },
+      "wi_pak_t20i_2025": {
+        "span_s": [
+          5828.9,
+          6428.9
+        ],
+        "gt": 12,
+        "pred": 15,
+        "tp": 12,
+        "fp": 3,
+        "duplicates": 0,
+        "recall": 1.0,
+        "precision": 0.8
+      },
+      "mlc26_wf_miny": {
+        "span_s": [
+          6427.5,
+          7027.5
+        ],
+        "gt": 1,
+        "pred": 14,
+        "tp": 1,
+        "fp": 13,
+        "duplicates": 0,
+        "recall": 1.0,
+        "precision": 0.07142857142857142
+      },
+      "bbl15_heat_scorchers": {
+        "span_s": [
+          0.0,
+          600.0
+        ],
+        "gt": 86,
+        "pred": 44,
+        "tp": 44,
+        "fp": 0,
+        "duplicates": 0,
+        "recall": 0.5116279069767442,
+        "precision": 1.0
+      }
+    },
+    "gt": 132,
+    "pred": 107,
+    "tp": 88,
+    "fp": 19,
+    "duplicates": 0,
+    "recall": 0.6666666666666666,
+    "precision": 0.822429906542056
+  },
+  "review_precision": {
+    "per_match": {
+      "bbl15_heat_scorchers": {
+        "reviewed": 14,
+        "not_delivery": 0
+      },
+      "eng_pak_t20i": {
+        "reviewed": 93,
+        "not_delivery": 11
+      },
+      "engw_nzw_t20i": {
+        "reviewed": 125,
+        "not_delivery": 23
+      },
+      "mlc26_wf_miny": {
+        "reviewed": 69,
+        "not_delivery": 10
+      },
+      "nz_sl_t20i3_2023": {
+        "reviewed": 112,
+        "not_delivery": 9
+      },
+      "wi_pak_t20i_2025": {
+        "reviewed": 110,
+        "not_delivery": 8
+      }
+    },
+    "reviewed": 523,
+    "not_delivery": 61,
+    "precision": 0.8833652007648184
+  }
+}

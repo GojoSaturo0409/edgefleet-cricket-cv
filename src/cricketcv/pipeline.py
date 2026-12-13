@@ -91,7 +91,7 @@ class Analyzer:
     def geo_probs(self, frame: np.ndarray, dets, view: str, i: int) -> np.ndarray:
         """(N, 5) geometry-prior role probabilities for the detections of frame i (pitch re-estimated every 10 f)."""
         cfg, H = self.cfg, frame.shape[0]
-        if view == "fpv" and cfg.roles.use_geometry:
+        if view == "fpv" and (cfg.roles.use_geometry or not cfg.detection.role_classes):
             if i - self.last_pitch_i >= 10:
                 scale = 640 / frame.shape[1]
                 p = find_pitch(cv2.resize(frame, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA))
@@ -304,8 +304,20 @@ def analysis_key(video: str, cfg) -> str:
     return h.hexdigest()
 
 
+def check_weights(cfg) -> None:
+    """Fail before the slow passes, with the fix in the message, if one of our trained models is missing."""
+    d, a = cfg.detection, cfg.activity
+    need = [d.weights if d.role_classes else None, a.gesture_model if a.gesture == "learned" else None, a.video_model,
+            a.fusion_model]
+    missing = [str(w) for w in need if w and not Path(w).exists()]
+    if missing:
+        raise FileNotFoundError(f"missing trained weights: {', '.join(missing)}. Run: bash scripts/download_weights.sh")
+
+
 def run(video: str | Path, out_dir: str | Path, cfg) -> dict:
     video, out_dir = str(video), Path(out_dir)
+    if not cfg.get("analysis_only"):
+        check_weights(cfg)
     out_dir.mkdir(parents=True, exist_ok=True)
     info = probe(video)
     _log(f"{video}: {info.width}x{info.height} @ {info.fps:.2f} fps, {info.n_frames} frames")
@@ -323,6 +335,9 @@ def run(video: str | Path, out_dir: str | Path, cfg) -> dict:
             tmp = cache.with_suffix(".tmp")
             tmp.write_bytes(pickle.dumps({"key": key, "data": (shots, wins, s1, recs, pose, s2)}))
             tmp.replace(cache)
+    if cfg.get("analysis_only"):
+        _log(f"analysis only: {cache}")
+        return {}
     deliveries = classify_windows(cfg, info, wins, pose)
     t3 = time.time()
     export(video, out_dir, cfg, info, shots, wins, recs, deliveries, s2["analysis_fps"])

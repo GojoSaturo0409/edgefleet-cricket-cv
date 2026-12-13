@@ -21,7 +21,7 @@ EVENT_COLOURS = {
     "no_ball": (0, 120, 200),
 }
 EVENT_TEXT = {"wide": "WIDE", "leg_bye": "LEG BYE", "boundary_four": "FOUR", "boundary_six": "SIX",
-              "normal": "NO SIGNAL", "wicket": "WICKET", "no_ball": "NO BALL"}
+              "normal": "NORMAL", "wicket": "WICKET", "no_ball": "NO BALL"}
 FONT = cv2.FONT_HERSHEY_SIMPLEX
 
 

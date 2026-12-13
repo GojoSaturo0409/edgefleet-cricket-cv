@@ -20,6 +20,6 @@ for f in data/labels/role_corrections/*.json; do
 done
 M=$ROOT/models
 python scripts/eval_detector.py --data "$DATA" --weights "$M/role_detector.pt" --imgsz "$TUNED_IMGSZ"
-python scripts/eval_roles.py --data "$DATA" --tag coco
+python scripts/eval_roles.py --data "$DATA" --tag coco detection.weights=yolo11m.pt detection.role_classes=false detection.imgsz=1280
 python scripts/eval_roles.py --data "$DATA" --tag finetuned detection.weights="$M/role_detector.pt" detection.role_classes=true detection.imgsz="$TUNED_IMGSZ"
 python scripts/collect_results.py --data "$DATA" --runs "$RUNS"

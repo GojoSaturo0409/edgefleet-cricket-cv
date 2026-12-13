@@ -1,0 +1,42 @@
+{
+  "bbl15_heat_scorchers": {
+    "video_min": 10.0,
+    "segmentation_fps": 473.6,
+    "analysis_fps": 18.0,
+    "export_fps": 113.9,
+    "total_min": 11.3,
+    "x_realtime": 0.88
+  },
+  "eng_pak_t20i": {
+    "video_min": 187.6,
+    "segmentation_fps": 668.9,
+    "analysis_fps": 15.3,
+    "export_fps": 122.9,
+    "total_min": 147.0,
+    "x_realtime": 1.28
+  },
+  "engw_nzw_t20i": {
+    "video_min": 161.5,
+    "segmentation_fps": 636.5,
+    "analysis_fps": 15.4,
+    "export_fps": 107.6,
+    "total_min": 156.5,
+    "x_realtime": 1.03
+  },
+  "nz_sl_t20i3_2023": {
+    "video_min": 224.0,
+    "segmentation_fps": 653.1,
+    "analysis_fps": 15.1,
+    "export_fps": 114.0,
+    "total_min": 319.7,
+    "x_realtime": 0.7
+  },
+  "wi_pak_t20i_2025": {
+    "video_min": 204.3,
+    "segmentation_fps": 620.9,
+    "analysis_fps": 14.8,
+    "export_fps": 124.0,
+    "total_min": 150.2,
+    "x_realtime": 1.36
+  }
+}

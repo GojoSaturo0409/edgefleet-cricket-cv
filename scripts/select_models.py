@@ -1,7 +1,10 @@
 #!/usr/bin/env python
 """Pick the models the pipeline ships, by VALIDATION score only (test is never read here).
 
-  detector  best val mAP50-95 over the sweep in $RUNS/detector/* (within 0.005 the default yolo11m_1280 wins). If even
+  detector  (detector_r2 = trained on the second-generation role labels, hpc/relabel_roles.sbatch; its val mAP uses new
+            labels, so the two sweeps are not comparable by mAP. On the same marked val people, role_ablation_val.csv,
+            the new detector has macro-F1 0.88 against 0.47.)
+            best val mAP50-95 over the sweep in $RUNS/detector_r2/* if it exists, else $RUNS/detector/* (within 0.005 the default yolo11m_1280 wins). If even
             the best is poor (val mAP50 < 0.3) the pipeline falls back to the COCO detector + pitch geometry.
   video     seed with the best val macro-F1;  pose: same.
 Writes <out>/selected.env (sourced by the hpc scripts) and <out>/selection.json (for the report).
@@ -22,7 +25,8 @@ def main() -> None:
     a = ap.parse_args()
     a.out.mkdir(parents=True, exist_ok=True)
     det = {}
-    for d in sorted((a.runs / "detector").iterdir()):
+    sweep = next(d for d in (a.runs / "detector_r2", a.runs / "detector") if any(d.glob("*/weights/best.pt")))
+    for d in sorted(sweep.iterdir()):
         if not (d / "weights/best.pt").exists() or not (d / "results.csv").exists():
             continue
         rows = [{k.strip(): v for k, v in r.items()} for r in csv.DictReader(open(d / "results.csv"))]
@@ -39,13 +43,13 @@ def main() -> None:
         sc = {p.parent.name: f(json.loads(p.read_text()))
               for p in sorted((a.runs / kind / "main").glob("seed*/meta.json"))}
         seeds[kind] = dict(sorted(sc.items(), key=lambda x: -x[1]))
-    shutil.copy(a.runs / "detector" / best / "weights/best.pt", a.out / "role_detector.pt")
+    shutil.copy(sweep / best / "weights/best.pt", a.out / "role_detector.pt")
     (a.out / "selected.env").write_text(
         f"DET_WEIGHTS={a.out / 'role_detector.pt' if tuned else 'yolo11m.pt'}\n"
         f"DET_ROLES={'true' if tuned else 'false'}\nDET_IMGSZ={size if tuned else 1280}\nTUNED_IMGSZ={size}\n"
         f"VIDEO_SEEDS=\"{' '.join(seeds['video'])}\"\nPOSE_SEEDS=\"{' '.join(seeds['pose'])}\"\n")
     sel = {"detector": best if tuned else "COCO yolo11m + geometry (fine-tuned below val mAP50 0.3)",
-           "detector_val": det, "video_val_macro_f1": seeds["video"], "pose_val_macro_f1": seeds["pose"]}
+           "detector_sweep": sweep.name, "detector_val": det, "video_val_macro_f1": seeds["video"], "pose_val_macro_f1": seeds["pose"]}
     (a.out / "selection.json").write_text(json.dumps(sel, indent=2))
     print(json.dumps(sel, indent=2))
 

@@ -1,0 +1,21 @@
+{
+  "detector": "yolo11m_960",
+  "detector_sweep": "detector_r2",
+  "detector_val": {
+    "yolo11m_960": {
+      "map50": 0.88533,
+      "map50_95": 0.81655,
+      "epochs": 60
+    }
+  },
+  "video_val_macro_f1": {
+    "seed1": 0.7527123131341763,
+    "seed0": 0.7373270925535976,
+    "seed2": 0.7060441729651455
+  },
+  "pose_val_macro_f1": {
+    "seed2": 0.5201738540004979,
+    "seed1": 0.508368719213528,
+    "seed0": 0.5007531379720837
+  }
+}

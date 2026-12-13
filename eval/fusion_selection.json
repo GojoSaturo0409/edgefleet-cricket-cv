@@ -1,0 +1,11 @@
+{
+  "chosen": "video x pose^0.1",
+  "val_macro_f1_leave_one_match_out": {
+    "video only": 0.7320278595509732,
+    "video x pose^0.1": 0.7348881869584835,
+    "video x pose^0.25": 0.7135633109619063,
+    "video x pose^0.5": 0.7201823540161518,
+    "logistic regression": 0.7028120839241324
+  },
+  "seeds": 3
+}

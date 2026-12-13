@@ -35,7 +35,7 @@ from cricketcv.config import load_config, seed_everything  # noqa: E402
 from cricketcv.roles.assign import refine_shot  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
-MODES = ["det", "geo", "geo_temp"]
+MODES = ["det", "geo", "geo_temp", "vote"]   # vote = track vote + one-per-role assignment without geometry (shipped)
 
 
 def iou_matrix(a: np.ndarray, b: np.ndarray) -> np.ndarray:
@@ -92,6 +92,7 @@ def main() -> None:
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args()
     cfg = load_config(a.config, a.overrides)
+    cfg.roles.use_geometry = True   # the ablation needs the prior; mode "vote" ignores it
     seed_everything(cfg.seed)
     from cricketcv.pipeline import Analyzer
 
@@ -150,7 +151,10 @@ def main() -> None:
                     for f in fs if f in idx}})
             for mode in MODES:
                 rs = copy.deepcopy(recs)
-                refine_shot(rs, mode, cfg.roles.max_umpires)
+                if mode == "vote":
+                    for r in rs:
+                        r["geo_probs"] = np.ones_like(r["det_probs"])
+                refine_shot(rs, "geo_temp" if mode == "vote" else mode, cfg.roles.max_umpires)
                 for f in fs:
                     if f not in idx:
                         continue

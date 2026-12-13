@@ -226,7 +226,7 @@ def main() -> None:
     if final:
         name, m = final
         (a.out / "activity_metrics.json").write_text(json.dumps({"model": name, "split": "test",
-             "test_labels": "human-verified" if truth is not None else "PROVISIONAL: weak labels, do not report", **m}, indent=2))
+             "test_labels": "person-checked, AI suggestions shown" if truth is not None else "PROVISIONAL: weak labels, do not report", **m}, indent=2))
         plot_cm(m["confusion"], OUTCOMES, a.out / "confusion_5class.png", f"{name} — test (5-class)")
         plot_cm(m["three_class"]["confusion"], THREE, a.out / "confusion_3class.png", f"{name} — test (3-class)")
     for r in rows:
