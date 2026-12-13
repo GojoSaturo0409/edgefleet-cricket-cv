@@ -40,7 +40,7 @@ under-represented relative to a real match (§3.3, §8).
 | Role detector (YOLO11m fine-tuned) | mAP@50 · mAP@50-95 | 0.842 · 0.761 |
 | Roles (detector alone → + temporal vote, as shipped) | macro-F1 over the 4 named roles | 0.841 → 0.855 |
 | Tracking (BoT-SORT + ReID) | IDF1 · MOTA · ID switches | 0.641 · 0.680 · 30 |
-| Runtime on one RTX 2080 Ti, all three passes | speed relative to real time, range over 5 test videos | 0.70× – 1.36× |
+| Runtime on one RTX 2080 Ti, all three passes | speed relative to real time, range over 6 test videos | 0.80× – 1.61× |
 
 ## 2. System architecture
 
@@ -730,11 +730,12 @@ One RTX 2080 Ti, per-pass speed in frames per second (`eval/runtime.json`). Pass
 
 | video | length (min) | pass 1, segmentation | pass 2, people and pose | pass 3, render and export | total (min) | × real time |
 |---|---|---|---|---|---|---|
-| `bbl15_heat_scorchers` | 10 | 474 | 18.0 | 114 | 11 | 0.88 |
-| `eng_pak_t20i` | 188 | 669 | 15.3 | 123 | 147 | 1.28 |
-| `engw_nzw_t20i` | 162 | 636 | 15.4 | 108 | 156 | 1.03 |
-| `nz_sl_t20i3_2023` | 224 | 653 | 15.1 | 114 | 320 | 0.70 |
-| `wi_pak_t20i_2025` | 204 | 621 | 14.8 | 124 | 150 | 1.36 |
+| `bbl15_heat_scorchers` | 10 | 631 | 17.3 | 112 | 11 | 0.88 |
+| `eng_pak_t20i` | 188 | 808 | 17.0 | 146 | 126 | 1.49 |
+| `engw_nzw_t20i` | 162 | 802 | 17.5 | 152 | 127 | 1.28 |
+| `mlc26_wf_miny` | 224 | 768 | 17.3 | 214 | 279 | 0.80 |
+| `nz_sl_t20i3_2023` | 224 | 804 | 16.4 | 212 | 246 | 0.91 |
+| `wi_pak_t20i_2025` | 204 | 752 | 16.8 | 149 | 127 | 1.61 |
 
 Pass 2 is the bottleneck. These runs shared their node with training jobs, so they are not best-case timings. Without a GPU it also works, from a fresh clone with
 `device=cpu`: a 24 s clip with one ball took 71 s on 8 CPU cores, with pass 2 at 1.8 frames per second.

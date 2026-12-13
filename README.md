@@ -72,8 +72,8 @@ python scripts/infer.py --video in.mp4 --out out/      # -> out/{output.mp4, fra
 python scripts/infer.py --video in.mp4 --out out/ --start 600 --duration 120   # a segment only
 ```
 
-* Needs a CUDA 12 GPU; add `device=cpu` to run without one, much more slowly. On an RTX 2080 Ti it ran at 0.7 to 1.4
-  times real-time speed on five test videos, so a 3-hour match takes about 2 to 4.5 hours.
+* Needs a CUDA 12 GPU; add `device=cpu` to run without one, much more slowly. On an RTX 2080 Ti it ran at 0.8 to 1.6
+  times real-time speed on the six test videos, so a 3-hour match takes about 2 to 4 hours.
 * If our weights are missing, the run stops and says so. The pose and DINOv2 models download themselves on first use.
 * Any key in `configs/infer.yaml` can be overridden on the command line, e.g. `render.enabled=false`.
 

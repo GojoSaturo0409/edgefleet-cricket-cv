@@ -3,32 +3,48 @@
     "video_min": 10.0,
     "segmentation_fps": 631.1,
     "analysis_fps": 17.3,
-    "export_fps": 59.3,
-    "total_min": 13.4,
-    "x_realtime": 0.75
+    "export_fps": 111.6,
+    "total_min": 11.4,
+    "x_realtime": 0.88
   },
   "eng_pak_t20i": {
     "video_min": 187.6,
     "segmentation_fps": 807.8,
     "analysis_fps": 17.0,
-    "export_fps": 185.9,
-    "total_min": 117.7,
-    "x_realtime": 1.59
+    "export_fps": 146.5,
+    "total_min": 125.8,
+    "x_realtime": 1.49
   },
   "engw_nzw_t20i": {
     "video_min": 161.5,
     "segmentation_fps": 802.2,
     "analysis_fps": 17.5,
-    "export_fps": 196.8,
-    "total_min": 119.4,
-    "x_realtime": 1.35
+    "export_fps": 152.0,
+    "total_min": 126.6,
+    "x_realtime": 1.28
+  },
+  "mlc26_wf_miny": {
+    "video_min": 224.2,
+    "segmentation_fps": 768.2,
+    "analysis_fps": 17.3,
+    "export_fps": 214.2,
+    "total_min": 278.9,
+    "x_realtime": 0.8
+  },
+  "nz_sl_t20i3_2023": {
+    "video_min": 224.0,
+    "segmentation_fps": 803.6,
+    "analysis_fps": 16.4,
+    "export_fps": 212.0,
+    "total_min": 246.0,
+    "x_realtime": 0.91
   },
   "wi_pak_t20i_2025": {
     "video_min": 204.3,
     "segmentation_fps": 752.4,
     "analysis_fps": 16.8,
-    "export_fps": 192.2,
-    "total_min": 119.1,
-    "x_realtime": 1.71
+    "export_fps": 148.7,
+    "total_min": 126.9,
+    "x_realtime": 1.61
   }
 }
