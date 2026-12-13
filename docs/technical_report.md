@@ -673,16 +673,17 @@ person checked the leg byes. The rules were fixed before any score was seen, and
 |---|---|---|---|
 | main models only | 2 (4%) | 1–12% | 0 |
 | with the second look, earlier version | 16 (29%) | 19–42% | 0 (at most 7%) |
-| **with the second look (shipped)** | @LBROW@ |
+| **with the second look (shipped)** | **25 (45%)** | 33–58% | **0** (at most 7%) |
 
-@LBTEXT@ Half the balls in this test are leg byes, far more than in a match, so its numbers must not be
+So the second look does help, and it raised no false alarm here. More than half of the leg byes are still missed. The idea of the shifted clips came from looking
+at this very test, so the 45% is flattering; the choice itself was made on the validation matches. Half the balls in this test are leg byes, far more than in a match, so its numbers must not be
 compared with the F1 scores above.
 
 Class-balanced sampling is used in all our video training. We did not run a version without it, so we make no claim
 about its effect.
 
-Why is it so hard? Mostly because the evidence is not there. In stills from 13 validation leg byes (12 frames each), the umpire's signal was clear in
-one. The other clue, ball on pad rather than bat, is a few pixels for a few frames. Without either, a leg bye looks exactly like a quick single. Our windows also cut some of
+Why is it so hard? Mostly because the evidence is not there. We looked at picture strips of about 30 validation leg byes that the system misses, up to 26 s after the ball. The umpire's signal
+can be seen in about 6; in the others the broadcast shows players or the crowd instead. The other clue, ball on pad rather than bat, is a few pixels for a few frames. Without either, a leg bye looks exactly like a quick single. Our windows also cut some of
 them short: 31% of training leg-bye windows are under 5 s, against 5% of wides and fours.
 
 ### 5.3 Detection and roles

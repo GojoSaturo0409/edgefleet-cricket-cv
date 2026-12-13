@@ -13,11 +13,11 @@
     "look_alikes": 53
   },
   "with_stage": {
-    "found": 16,
-    "recall": 0.291,
+    "found": 25,
+    "recall": 0.455,
     "recall_95": [
-      0.188,
-      0.421
+      0.33,
+      0.585
     ],
     "false_alarms": 0,
     "false_alarm_rate": 0.0,
@@ -26,10 +26,10 @@
       0.065
     ],
     "called_on_leg_byes": {
-      "leg_bye": 16,
-      "normal": 34,
+      "leg_bye": 25,
       "no window": 1,
-      "boundary_four": 3,
+      "normal": 24,
+      "boundary_four": 4,
       "wide": 1
     }
   },
@@ -47,10 +47,10 @@
       0.065
     ],
     "called_on_leg_byes": {
-      "normal": 48,
+      "normal": 47,
       "no window": 1,
       "leg_bye": 2,
-      "boundary_four": 3,
+      "boundary_four": 4,
       "wide": 1
     }
   }
