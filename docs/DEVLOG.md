@@ -68,4 +68,5 @@ development" section is built from this file.
   are under 5 s against 5% of wides and fours.
 - Public data checked: CricBench has 6 leg byes (one match, 3 of them verified, all in its test split); Cricket_Delivery_Videos has none.
 - `promote_round.py`: round 2 must raise val macro-F1 and may not lower normal, wide, four or six by more than 0.02. Set before
-  round 2 finished training.
+  round 2 finished training. Tightened at about 11:15, also before it finished (per-epoch val scores had been seen): the mean gain must be
+  at least 0.02, about the spread between round-1 seeds, so a tie keeps round 1.

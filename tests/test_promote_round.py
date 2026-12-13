@@ -10,7 +10,7 @@ import pytest
 pytest.importorskip("sklearn")
 O = ["normal", "wide", "leg_bye", "boundary_four", "boundary_six"]
 ROOT = Path(__file__).resolve().parents[1]
-TRUTH = [o for o in O for _ in range(10)]
+TRUTH = [o for o in O for _ in range(20)]
 
 
 def _write(d, preds):
@@ -41,6 +41,11 @@ def test_better_everywhere_is_promoted(tmp_path):
 def test_drop_in_strong_class_blocks(tmp_path):
     old = ["normal" if o == "leg_bye" else o for o in TRUTH]
     new = list(TRUTH)
-    new[10:14] = ["leg_bye"] * 4  # wides lost, while macro-F1 still rises
+    new[20:28] = ["leg_bye"] * 8  # wides lost, while macro-F1 still rises
     r = _run(tmp_path, old, new)
     assert sum(r["r2"]) > sum(r["main"]) and not r["promoted"] and "wide" in r["dropped_too_much"]
+
+
+def test_tie_keeps_current_round(tmp_path):
+    r = _run(tmp_path, [*TRUTH[:-1], "normal"], TRUTH)  # one clip better
+    assert sum(r["r2"]) > sum(r["main"]) and not r["promoted"] and not r["dropped_too_much"]

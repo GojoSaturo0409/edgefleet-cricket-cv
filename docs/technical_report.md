@@ -283,8 +283,9 @@ report.
 
 - To limit bias towards the tracker being evaluated, the clips are pre-labelled with a *different*
   detector and tracker (YOLO11x + ByteTrack).
-- A person then corrects the IDs on every *n*-th frame. Re-numbering a box applies to that track in all later
-  frames, so one ID switch is fixed with one edit.
+- The IDs are then corrected on every *n*-th frame. Re-numbering a box applies to that track in all later
+  frames, so one ID switch is fixed with one edit. An AI assistant proposed the corrections and a person checked
+  them; one of the three clips (`engw_nzw_t20i`) was saved with its pre-labels unchanged.
 
 **Segmentation ground truth.** A person marks the release of every live delivery in one 10-minute span from the
 middle of each test match (`tools/annotation/make_delivery_marker.py`).
@@ -385,7 +386,8 @@ corrected, so these numbers rank the models; they do not measure accuracy.
 
 **Tracks are reset at every shot cut.** A person seen from the bowler's end and then in a wide shot cannot be
 re-identified reliably across a cut. A wrong match across a cut is worse than a new ID, so track IDs are only
-meaningful within a shot. The tracking metric is computed under the same rule.
+meaningful within a shot. The ground-truth IDs do continue across cuts, so every cut inside a test clip costs us
+IDF1 (§5.4).
 
 ### 4.4 [B3] Role refinement
 
@@ -542,6 +544,31 @@ Calibration (ECE): TBD.
 | C1 + C2 fused (final) | TBD | TBD |
 | C1 **without** score-bug masking (leakage check) | TBD | TBD |
 
+**Leg byes: what we tried.** Leg bye is the weakest class. All of this was measured on validation (814 deliveries,
+14 leg byes) with the round-1 video models; nothing here was chosen on test.
+
+| attempt | leg-bye F1 | macro-F1 | outcome |
+|---|---|---|---|
+| Single video models, three seeds | 0.14–0.22 | 0.71–0.75 | reference |
+| Average of the three seeds | 0.22 | 0.741 | reference for the rows below |
+| + lower leg-bye threshold on *normal* predictions (chosen leave-one-match-out) | 0.21 | 0.736 | no gain |
+| + umpire signal at weight 0.1 / 0.25 / 0.5 | 0.12 / 0.00 / 0.00 | 0.727 / 0.713 / 0.732 | leg bye gets worse |
+| + second-stage classifier on *normal* predictions, flip above 0.80 / 0.90 / 0.95 | 0.12 / 0.18 / 0.26 | 0.713 / 0.731 / 0.748 | not used |
+
+The second stage is a logistic regression on frozen DINOv2 features (104 training leg byes against 1,500 normal
+deliveries). Cross-validated by match, it reaches AUC 0.76 and average precision 0.18 where chance is 0.065: a real
+but weak signal. Its best row is noise. It changes five clips, one correctly and four wrongly, and the threshold
+would have been picked on the same 14 leg byes it is scored on.
+
+Class-balanced sampling is used in all our video training. We did not run a version without it, so we make no claim
+about its effect.
+
+Two causes are visible in the data:
+
+- **The evidence is rarely on screen.** In stills from 13 validation leg byes (12 frames each), the umpire's signal was
+  clear in one. The other cue, ball on pad rather than bat, is a few pixels for a few frames.
+- **Some windows end too early.** 31% of training leg-bye windows are shorter than 5 s, against 5% of wides and fours.
+
 ### 5.3 Detection and roles
 
 **Detector:** per-role AP@50 and AP@50-95 → TBD (`eval/detection_metrics.json`).
@@ -557,8 +584,22 @@ algorithm at IoU ≥ 0.5; a match counts as correct only if the roles agree.
 
 ### 5.4 Tracking
 
-MOTA, ID switches and IDF1 (Bernardin & Stiefelhagen, 2008; Ristani et al., 2016), at IoU ≥ 0.5 on the
-hand-corrected test clips (`eval/tracking_metrics.json`): TBD. HOTA was not computed.
+MOTA, ID switches and IDF1 (Bernardin & Stiefelhagen, 2008; Ristani et al., 2016), at IoU ≥ 0.5 on three test clips
+(440 frames, 972 boxes; `eval/tracking_metrics.json`). The tracker is the same in both rows. HOTA was not computed.
+
+| detector | IDF1 | MOTA | ID switches | false boxes |
+|---|---|---|---|---|
+| **Ours, fine-tuned on five roles (shipped)** | 0.641 | 0.680 | 30 | 198 |
+| Stock YOLO11m (COCO, no roles) | 0.688 | 0.790 | 19 | 93 |
+
+The stock detector scores higher, but it has no cricket roles, so it cannot replace ours. Three caveats apply:
+
+- **The ground truth probably favours the stock detector.** It was pre-labelled with YOLO11x, trained on the same COCO
+  data as the stock YOLO11m. On the clip whose pre-labels were saved unchanged, the stock detector reaches MOTA 0.98.
+- **Three clips is a small sample**, so the difference is uncertain.
+- **IDs restart at cuts** in our output but not in the ground truth, which lowers IDF1 in both rows.
+
+These clips were not used to choose the detector or the tracker settings. The detector was chosen on validation mAP.
 
 ### 5.5 Runtime
 
@@ -597,6 +638,11 @@ Failure cases to check, and to describe where they occur:
 
 - **Small, unbalanced data.** Leg byes are rare in real cricket, and the test set is 6 matches, so per-class
   scores for rare classes come with wide uncertainty. Supports are reported with every number.
+- **Leg bye is not solved.** Examples are scarce and the deciding cues are rarely visible. A lower threshold, a stronger
+  umpire signal and a second-stage classifier did not help on validation (§5.2).
+- **Deliveries in fast-cut highlights are missed.** We find 44 of 86 in the highlights test video, against 44 of 46 in the
+  five full matches. The likely cause is the 8 s minimum gap that stops replays being counted twice. We left it alone, as
+  changing it would also move the windows our labels are tied to.
 - **Labels from broadcast cues.**
   - Training labels were not checked by a person. They come from Cricsheet through the score-bug text, and can be wrong when
     the alignment slips or the window is a replay.

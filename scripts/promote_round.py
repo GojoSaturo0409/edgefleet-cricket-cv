@@ -2,6 +2,7 @@
 """Replace $RUNS/{video,pose}/main by another training round if that round is better on VALIDATION (test is never read).
 
 Score = mean over seeds of the macro-F1 on the val windows both rounds predicted, with the current val labels.
+The mean gain must be at least --min-gain (about the spread between round-1 seeds): a tie keeps the current round.
 Guardrail: the mean F1 of normal, wide, four and six may not drop by more than --max-drop (leg_bye, 14 val clips, is too noisy).
 Each stream is decided on its own; the replaced round is kept as <stream>/before_<new>. Result: $RUNS/promotion.json
 """
@@ -28,6 +29,7 @@ def main() -> None:
     ap.add_argument("--runs", type=Path, required=True)
     ap.add_argument("--labels", type=Path, required=True)
     ap.add_argument("--new", default="r2")
+    ap.add_argument("--min-gain", type=float, default=0.02)
     ap.add_argument("--max-drop", type=float, default=0.02)
     a = ap.parse_args()
     y = {(r["match_id"], r["delivery_id"]): OUTCOMES.index(r["label"]) for r in csv.DictReader(open(a.labels))
@@ -44,7 +46,7 @@ def main() -> None:
                       for P in (old, new)])  # round x seed x class
         macro, cls = f.mean(2), f.mean(1)
         hurt = [o for o, d in zip(OUTCOMES, cls[0] - cls[1]) if o != "leg_bye" and d > a.max_drop]
-        up = bool(macro[1].mean() > macro[0].mean() and not hurt)
+        up = bool(macro[1].mean() - macro[0].mean() >= a.min_gain and not hurt)
         res[s] = {"promoted": up, "n_val": len(K), "main": macro[0].tolist(), a.new: macro[1].tolist(), "dropped_too_much": hurt,
                   "per_class": {o: {"main": float(cls[0][i]), a.new: float(cls[1][i])} for i, o in enumerate(OUTCOMES)}}
         if up:
