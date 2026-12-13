@@ -16,37 +16,41 @@ from pathlib import Path
 import cv2
 import numpy as np
 import torch
-from torch.utils.data import DataLoader, Dataset
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from cricketcv import OUTCOMES  # noqa: E402
-from cricketcv.activity.video_model import to_tensor  # noqa: E402
+from cricketcv.activity.video_model import MEAN, STD  # noqa: E402
 
 
-class Clips(Dataset):
-    def __init__(self, files):
-        self.files = files
-
-    def __len__(self):
-        return len(self.files)
-
-    def __getitem__(self, i):
-        im = cv2.imread(str(self.files[i]))[:, :, ::-1]
-        return to_tensor(im.reshape(-1, im.shape[1], im.shape[1], 3).copy())
+def read_clip(f: Path) -> torch.Tensor:
+    im = cv2.imread(str(f))[:, :, ::-1]
+    return torch.from_numpy(im.reshape(-1, im.shape[1], im.shape[1], 3).copy())
 
 
-def video(run: Path, files: list[Path], device: str) -> np.ndarray:
+def video(runs: list[Path], files: list[Path], device: str, batch: int = 16, threads: int = 2) -> list[np.ndarray]:
+    """Every clip is decoded once and goes through all models; normalisation (as in to_tensor) runs on the GPU."""
+    from concurrent.futures import ThreadPoolExecutor
+
     from transformers import VideoMAEForVideoClassification
 
-    meta = json.loads((run / "meta.json").read_text())
-    assert meta["labels"] == list(OUTCOMES)
-    model = VideoMAEForVideoClassification.from_pretrained(run).to(device).eval()
-    out = []
-    with torch.no_grad(), torch.autocast(device, dtype=torch.float16, enabled=device == "cuda"):
-        for x in DataLoader(Clips(files), 16, num_workers=6):
-            out.append(model(pixel_values=x.to(device)).logits.float().cpu())
-    return torch.softmax(torch.cat(out) / meta["temperature"], -1).numpy()
+    meta = [json.loads((r / "meta.json").read_text()) for r in runs]
+    assert all(m["labels"] == list(OUTCOMES) for m in meta)
+    models = [VideoMAEForVideoClassification.from_pretrained(r).to(device).eval() for r in runs]
+    out = [[] for _ in runs]
+    mean, std = (torch.tensor(v, device=device).view(1, 1, 3, 1, 1) for v in (MEAN, STD))
+    load = lambda i: torch.stack([read_clip(f) for f in files[i:i + batch]])  # noqa: E731
+    todo = list(range(0, len(files), batch))
+    with ThreadPoolExecutor(threads) as pool, torch.no_grad(), torch.autocast(device, dtype=torch.float16, enabled=device == "cuda"):
+        ahead = [pool.submit(load, i) for i in todo[:4]]
+        for n in range(len(todo)):
+            x = ahead.pop(0).result().to(device)
+            if n + 4 < len(todo):
+                ahead.append(pool.submit(load, todo[n + 4]))
+            x = (x.permute(0, 1, 4, 2, 3).float() / 255 - mean) / std
+            for m, o in zip(models, out):
+                o.append(m(pixel_values=x).logits.float().cpu())
+    return [torch.softmax(torch.cat(o) / m["temperature"], -1).numpy() for o, m in zip(out, meta)]
 
 
 def pose(run: Path, files: list[Path], device: str) -> np.ndarray:
@@ -78,8 +82,8 @@ def main() -> None:
             rows.append(r)
             files.append(f)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    for run in a.runs:
-        P = (video if a.clips else pose)(run, files, device)
+    preds = video(a.runs, files, device) if a.clips else [pose(r, files, device) for r in a.runs]
+    for run, P in zip(a.runs, preds):
         with open(run / f"pred_{a.name}.csv", "w", newline="") as fh:
             w = csv.writer(fh)
             w.writerow(["match_id", "delivery_id", "label", *[f"p_{o}" for o in OUTCOMES]])
