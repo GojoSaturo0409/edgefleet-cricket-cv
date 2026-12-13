@@ -25,7 +25,7 @@ from select_legbye import GRID, LB, f1s, load  # noqa: E402
 from select_system import fuse  # noqa: E402
 
 W, T0 = 0.5, 0.5
-LOOKS = ("r2x", "r7", "r3x", "r2x+r7", "r10", "r11")
+LOOKS = ("r2x", "r7", "r3x", "r2x+r7", "r10", "r7@4", "r10@4", "r7+r10@4")   # @4: highest of four shifted clips
 
 
 def flip(base, score, t):
@@ -55,14 +55,23 @@ def main() -> None:
             return None
         return [load(p.with_name("pred_val.csv")) | load(p) for p in S]
 
-    raw = {"main": preds("video", "main"), "pose": preds("pose", "main")} | {r: preds("video", r) for r in {x for k in LOOKS for x in k.split("+")}}
+    raw = {"main": preds("video", "main"), "pose": preds("pose", "main")} | {r: preds("video", r) for r in {x for k in LOOKS for x in k.split("@")[0].split("+")}}
     raw = {k: v for k, v in raw.items() if v}
     K = [k for k in Y if all(k in p for v in raw.values() for p in v)]
     y, g = np.array([Y[k] for k in K]), np.array([k[0] for k in K])
     P = {r: np.array([[p[k] for k in K] for p in v]).mean(0) for r, v in raw.items()}
     new = np.char.startswith(g.astype(str), "cpl_")
     base = fuse(P["main"], P["pose"], W).argmax(1)
-    score = {k: np.mean([P[r][:, LB] for r in k.split("+")], 0) for k in LOOKS if all(r in P for r in k.split("+"))}
+    score = {}
+    for look in LOOKS:
+        R = look.split("@")[0].split("+")
+        if not all(r in P for r in R):
+            continue
+        if "@" not in look:
+            score[look] = np.mean([P[r][:, LB] for r in R], 0)
+        elif all(len(sorted((a.runs / "video" / r).glob("seed*/pred_phase_p3.csv"))) == 3 for r in R):
+            F = [[[load(s) for s in sorted((a.runs / "video" / r).glob(f"seed*/pred_phase_p{i}.csv"))] for r in R] for i in range(4)]
+            score[look] = np.max([np.mean([[p[k][LB] for k in K] for m in f for p in m], 0) for f in F], 0)
     M, rng = np.unique(g), np.random.default_rng(0)
     draws = [np.concatenate([np.flatnonzero(g == m) for m in rng.choice(M, len(M))]) for _ in range(2000)]
     print(f"{len(y)} balls, {len(M)} matches, leg byes: val {((y == LB) & ~new).sum()}, new {((y == LB) & new).sum()}; not ready: {[k for k in LOOKS if k not in score]}")

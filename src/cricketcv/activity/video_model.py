@@ -19,13 +19,13 @@ STD = np.array([0.229, 0.224, 0.225], np.float32)
 
 
 def sample_indices(start: int, fpv_end: int, end: int, n_fpv: int = 6, n_follow: int = 10,
-                   rng: np.random.Generator | None = None) -> np.ndarray:
-    """Segment-based sampling; with `rng`, a random offset inside each segment (temporal jitter)."""
+                   rng: np.random.Generator | None = None, phase: float = 0.5) -> np.ndarray:
+    """Segment-based sampling; with `rng`, a random offset inside each segment (temporal jitter), else the point at `phase` (0-1)."""
     def seg(a: int, b: int, n: int) -> np.ndarray:
         b = max(b, a + 1)
         edges = np.linspace(a, b, n + 1)
         if rng is None:
-            return ((edges[:-1] + edges[1:]) / 2).astype(int)
+            return (edges[:-1] + (edges[1:] - edges[:-1]) * phase).astype(int)
         return np.array([int(rng.uniform(lo, max(lo + 1e-3, hi))) for lo, hi in zip(edges[:-1], edges[1:])])
     fpv_end = min(max(fpv_end, start + 1), end)
     if end - fpv_end < n_follow:  # no follow-up footage: spread everything over the window
@@ -177,7 +177,10 @@ def load_video_model(d: str | Path, device: str = "cuda:0") -> VideoOutcomeModel
 
 
 class LegByeModel:
-    """Second-stage models (directory: meta.json {threshold, extend_clip, max_s} + one VideoMAE checkpoint per seed*/)."""
+    """Second-stage models (directory: meta.json {threshold, extend_clip, max_s, phases} + one VideoMAE checkpoint per seed*/).
+
+    With phases = [...] the models see the ball once per phase, each time with all frames shifted a little, and the highest mean
+    probability counts: a knee tap lasts about a second and can fall between the frames of a single clip."""
 
     def __init__(self, d: str | Path, device: str = "cuda:0"):
         self.meta = json.loads((Path(d) / "meta.json").read_text())
@@ -192,7 +195,11 @@ class LegByeModel:
     def p_leg_bye(self, video: str, start: int, end: int, fpv_end: int, next_start: int | None, fps: float) -> float:
         end = self.end(start, end, next_start, fps)
         k = OUTCOMES.index("leg_bye")
-        return float(np.mean([m.predict(video, start, end, fpv_end)[k] for m in self.models]))
+        return float(max(np.mean([m.predict(video, start, end, fpv_end, ph)[k] for m in self.models]) for ph in self.phases))
+
+    @property
+    def phases(self) -> list[float]:
+        return self.meta.get("phases", [0.5])
 
 
 class VideoOutcomeModel:
@@ -229,14 +236,14 @@ class VideoOutcomeModel:
             self._box_cache[video] = b.as_tuple() if b else None
         return self._box_cache[video]
 
-    def clip(self, video: str, start: int, end: int, fpv_end: int) -> tuple:
+    def clip(self, video: str, start: int, end: int, fpv_end: int, phase: float = 0.5) -> tuple:
         """(video, frame indices, score-bug box, size) of a window's model input."""
         m = self.meta
-        return (video, sample_indices(start, fpv_end, end, m["n_fpv"], m["n_follow"]),
+        return (video, sample_indices(start, fpv_end, end, m["n_fpv"], m["n_follow"], phase=phase),
                 self.scorebug(video) if m.get("mask_scorebug", True) else None, m["size"])
 
-    def predict(self, video: str, start: int, end: int, fpv_end: int) -> np.ndarray:
-        x = to_tensor(self.clips.get(*self.clip(video, start, end, fpv_end)))[None].to(self.device)
+    def predict(self, video: str, start: int, end: int, fpv_end: int, phase: float = 0.5) -> np.ndarray:
+        x = to_tensor(self.clips.get(*self.clip(video, start, end, fpv_end, phase)))[None].to(self.device)
         if self.device != "cpu":
             x = x.half()
         with self.torch.no_grad():

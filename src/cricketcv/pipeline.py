@@ -247,7 +247,8 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
         for w, nxt, end in zip(wins, after, ends):
             clips.append(video_model.clip(info.path, w.start, end, w.fpv_end))
             if leg_bye:
-                clips.append(leg_bye.models[0].clip(info.path, w.start, leg_bye.end(w.start, w.end, nxt, info.fps), w.fpv_end))
+                e = leg_bye.end(w.start, w.end, nxt, info.fps)
+                clips += [leg_bye.models[0].clip(info.path, w.start, e, w.fpv_end, ph) for ph in leg_bye.phases]
         store.prefetch(clips)
     out = []
     for n, w in enumerate(wins):

@@ -159,3 +159,7 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   - `r11`: `r7` trained on with 2 frames of the bowler's-end shot and 14 of what follows, up to 14 s after the start (before: 6 and 10, up to 12 s). A knee tap lasts about a second
     and the models saw about one frame per second, so they can miss it.
 - The version before this was tagged `submission-v1`, so there is always one that can be handed in.
+- **20:40, still before any score on the CPL matches: `r11` replaced by shifted clips.** In the separate leg-bye test the umpire visibly signals in 29 of the 55 leg byes, and the shipped
+  system finds 11 of those; its scores are near 0.9 or near 0.01, rarely between. One clip has a frame every 0.8 s or so after the ball, so a knee tap can fall between two frames. New candidates
+  `r7@4`, `r10@4` and `r7+r10@4` run the same models on four clips whose frames are shifted by a quarter of the spacing, and take the highest probability. No training is needed, and it
+  replaces the idea of `r11`, which would not have finished in time. The idea came from the separate leg-bye test, so that test is no longer blind for these candidates; the choice uses val and CPL only.

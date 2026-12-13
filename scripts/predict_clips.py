@@ -68,11 +68,12 @@ def main() -> None:
     ap.add_argument("--poses", type=Path)
     ap.add_argument("--runs", type=Path, nargs="+", required=True)
     ap.add_argument("--name", required=True)
+    ap.add_argument("--variant", default="m0", help="p0..p3: shifted clips of phase_clips.py")
     a = ap.parse_args()
     rows, files = [], []
     for r in csv.DictReader(open(a.labels)):
         stem = f"{r['match_id']}_{int(r['delivery_id']):04d}"
-        f = a.clips / f"{stem}_m0.jpg" if a.clips else a.poses / f"{stem}.npz"
+        f = a.clips / f"{stem}_{a.variant}.jpg" if a.clips else a.poses / f"{stem}.npz"
         if r["label"] in OUTCOMES and r["label_source"] != "unlabelled" and f.exists():
             rows.append(r)
             files.append(f)
