@@ -6,9 +6,9 @@ digraph G {
   subgraph cluster_1 { label="Pass 1: segmentation"; color="#B8C4D4"; style=rounded;
     cut [label="Shot cuts\ncolour histograms"]; view [label="View of each shot\nDINOv2 + linear probe"]; win [label="Delivery windows"]; cut -> view -> win; }
   subgraph cluster_2 { label="Pass 2: people"; color="#B8C4D4"; style=rounded;
-    det [label="Detection\nYOLO11m, 5 roles"]; trk [label="Tracking\nBoT-SORT + ReID"]; role [label="Role refinement\npitch geometry, track vote,\none-per-role assignment"]; det -> trk -> role; }
+    det [label="Detection\nYOLO11m, 5 roles"]; trk [label="Tracking\nBoT-SORT + ReID"]; role [label="Role refinement\ntrack vote,\none-per-role assignment"]; det -> trk -> role; }
   subgraph cluster_3 { label="Delivery outcome"; color="#B8C4D4"; style=rounded;
-    c1 [label="C1  Video model\nVideoMAE-B, score bug masked"]; c2 [label="C2  Umpire signal\nYOLO11m-pose + BiGRU"]; fus [label="Fusion\nrule chosen on val"]; c1 -> fus; c2 -> fus; }
+    c1 [label="C1  Video model\nVideoMAE-B, score bug masked"]; c2 [label="C2  Umpire signal\nYOLO11m-pose + BiGRU"]; fus [label="Fusion\nrule chosen on val"]; lb [label="C3  Second look for leg byes\n3 VideoMAE-B, only if \"normal\""]; c1 -> fus; c2 -> fus; fus -> lb; }
   out [label="output.mp4\nframes.jsonl / .csv\nevents.json" fillcolor="#E2E8F0"];
-  vid -> cut; win -> det; win -> c1; win -> c2 [label="follow-up shots"]; role -> out; fus -> out;
+  vid -> cut; win -> det; win -> c1; win -> c2 [label="follow-up shots"]; role -> out; lb -> out;
 }

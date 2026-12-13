@@ -60,13 +60,14 @@ video ─► [A] pass 1: shot cuts (HSV histograms) + camera-view classifier (DI
           │
           ├─► [B] pass 2, frames inside delivery windows:
           │        YOLO11 person/role detector ─► BoT-SORT (+ReID, reset at every shot cut)
-          │        ─► pitch-strip geometry prior × detector role probabilities
-          │        ─► per-track temporal vote ─► Hungarian assignment (1 striker, 1 non-striker, 1 keeper, ≤ 2 umpires)
+          │        ─► per-track temporal vote (pitch-geometry prior built and tested, off: §5.3)
+          │        ─► Hungarian assignment (1 striker, 1 non-striker, 1 keeper, ≤ 2 umpires)
           │
           ├─► [C] per delivery window:
           │        C1 VideoMAE-B on 16 frames (6 from the FPV shot, 10 from the follow-up), score bug masked
           │        C2 umpire-signal stream: YOLO11-pose keypoints of the umpire ─► rule baseline / BiGRU
-          │        late fusion (rule chosen on val, leave-one-match-out) ─► outcome + confidence
+          │        late fusion (rule chosen on val, leave-one-match-out)
+          │        C3 "normal" balls get a second look for leg byes (3 VideoMAE-B) ─► outcome + confidence
           │
           └─► [D] pass 3: overlay renderer + frames.jsonl / frames.csv / events.json exporters
 ```
@@ -693,6 +694,15 @@ Pass 2 is the bottleneck. These runs shared their node with training jobs, so th
 
 The demo videos are all from **test matches**: `samples/videos/demo_wide.mp4`, `demo_legbye.mp4`,
 `demo_four.mp4`, `demo_six.mp4` and `demo_full_over.mp4`. Each pick is described in `samples/videos/demos.json`.
+
+![Six output frames from two test matches](figures/outputs.jpg)
+
+*Output frames from two test matches. Top: the same ball as the bowler runs in, then called a leg bye; the team score went from 13 to 14
+while the batter stayed on 9. Middle: two wides with the umpire's signal. Bottom: a four and a six.*
+
+The frames also show two weaknesses. On close-ups **the umpire is often labelled *other***, because most of the detector's training images
+are from the bowler's end. One large person can also get **several overlapping boxes**. Neither affects the outcome: the umpire-signal
+stream picks its person by size, not by role.
 
 <!-- TODO: fill from eval/failure_cases/ once inference on test has run. Write each case only after seeing it. -->
 
