@@ -6,7 +6,7 @@ End-to-end cricket broadcast analysis. Input a raw match video; the pipeline ret
 * **players with roles**: `striker`, `non_striker`, `umpire`, `wicketkeeper` and `other`, each with a box, a track ID and a confidence;
 * an **annotated MP4**, per-frame **JSONL/CSV** and a per-delivery **events.json**.
 
-![Pipeline output: a leg bye, a wide, a four and a six from test matches](docs/figures/demo.gif)
+![Pipeline output: a leg bye, a wide, a four and a six from matches no model was trained on](docs/figures/demo.gif)
 
 > Research / assessment use only. Raw broadcast footage is **not** redistributed. The repo lists videos by URL
 > (`data/sources.csv`) and contains only our labels, derived annotations and short processed demo clips.
@@ -54,11 +54,11 @@ All from matches no model was trained on: the six test matches, and for the leg 
 
 | video | what it shows | confidence |
 |---|---|---|
-| [demo_wide.mp4](samples/videos/demo_wide.mp4) | wide, with the umpire's signal | 0.98 |
+| [demo_wide.mp4](samples/videos/demo_wide.mp4) | wide, with the umpire's signal | 1.00 |
 | [demo_legbye.mp4](samples/videos/demo_legbye.mp4) | leg bye, with the umpire tapping his raised knee; the model finds few of these | 0.95 |
 | [demo_four.mp4](samples/videos/demo_four.mp4) | four, with the umpire's signal | 0.99 |
-| [demo_six.mp4](samples/videos/demo_six.mp4) | six | 0.97 |
-| [demo_full_over.mp4](samples/videos/demo_full_over.mp4) | five balls in a row, plus a replay counted as a ball: four right, one dot ball wrongly called a four (0.57) | |
+| [demo_six.mp4](samples/videos/demo_six.mp4) | six, with the umpire's signal | 0.99 |
+| [demo_full_over.mp4](samples/videos/demo_full_over.mp4) | five balls in a row, all called correctly (three fours, two dot balls), plus a replay wrongly counted as a ball | |
 
 Sample JSON and CSV output for the four single-ball clips is in [samples/annotations](samples/annotations).
 [Ten failure cases](eval/failure_cases/README.md) show where it goes wrong.

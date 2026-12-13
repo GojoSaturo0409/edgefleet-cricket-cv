@@ -745,27 +745,28 @@ Pass 2 is the bottleneck. These runs shared their node with training jobs, so th
 The demo videos are all from matches **no model was trained on** (the six test matches; the leg bye is from the separate leg-bye test): `samples/videos/demo_wide.mp4`, `demo_legbye.mp4`,
 `demo_four.mp4`, `demo_six.mp4` and `demo_full_over.mp4`. Each pick is described in `samples/videos/demos.json`.
 
-![Six output frames from two test matches](figures/outputs.jpg)
+![Six output frames from four matches](figures/outputs.jpg)
 
-*Output frames from two test matches. Top: the same ball as the bowler runs in, then called a leg bye; the team score went from 13 to 14
-while the batter stayed on 9. Middle: two wides with the umpire's signal. Bottom: a four and a six.*
+*Output frames from four matches no model was trained on. First three: one ball as it is bowled, the umpire tapping his raised knee, and the leg-bye
+call; the team score went from 21 to 22 while the batter stayed on 13. Then a wide, a four and a six.*
 
 The frames also show two weaknesses. On close-ups **the umpire is often labelled *other***, because most of the detector's training images
 are from the bowler's end. One large person can also get **several overlapping boxes**. Neither affects the outcome: the umpire-signal
 stream picks its person by size, not by role.
 
-**The ten most confident mistakes on test** are all real events called *normal* (4 leg byes, 5 fours, 1 wide). The images and a note on each
-are in [`eval/failure_cases`](../eval/failure_cases/README.md). They fall into four groups:
+**The ten most confident mistakes on test** are 5 leg byes, 2 fours, 1 wide and 1 six called *normal*, and 1 labelled six called a four. The images and a note on each
+are in [`eval/failure_cases`](../eval/failure_cases/README.md). They fall into these groups:
 
 | what went wrong | cases | example |
 |---|---|---|
-| **Leg bye with no umpire signal in the frames we looked at** | 4 | the batters run one, exactly as for a normal single |
-| **Four whose ball is not clearly seen crossing the rope** | 3 | a fielder dives at the rope; it looks like a save, but the score goes from 41 to 45 |
-| **Wide cut straight to close-ups** | 1 | no umpire signal in the frames we looked at |
-| **Problem with the window itself** | 2 | a replay of the previous ball's four, counted as a new ball; a window that runs on into later balls of an edited video |
+| **Leg bye with no umpire signal, or only a tiny one, in the frames we looked at** | 5 | the batters run one, exactly as for a normal single |
+| **Four or six whose ball is not clearly seen crossing the rope** | 2 | a fielder dives at the rope; it looks like a save, but the score goes from 41 to 45 |
+| **Wide hidden by a wicket attempt** | 1 | the stumps are broken and the umpire asks for a review; no wide signal in the frames we looked at |
+| **Problem with the window itself** | 1 | a replay of the previous ball's four, counted as a new ball |
+| **Probably our label, not the model** | 1 | labelled six, but the batter goes from 11 to 15. We left the label as it is: correcting only the balls the model disagrees with would raise the score unfairly |
 
 In most of these cases the decisive moment is not on screen, or is only a few pixels wide. The score would reveal it, but we hide the score from the
-model on purpose. The two window problems still count as errors in our scores.
+model on purpose. The window problem and the doubtful label still count as errors in our scores.
 
 **Seen while reviewing the val windows** (data problems, not model errors):
 
