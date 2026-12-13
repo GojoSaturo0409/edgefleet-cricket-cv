@@ -72,3 +72,14 @@ development" section is built from this file.
   at least 0.02, about the spread between round-1 seeds, so a tie keeps round 1.
 - README, dataset card and report §3 rewritten: both data rounds, real counts, and who or what made each label (automatic, AI-suggested,
   person-checked). `download_weights.sh` now fails if any file is missing, and `infer.py` also stops if the view classifier is missing.
+
+## 2026-12-13 (Sun, 13:00) — leg byes, second attempt
+- **Round 2 is better on leg byes** (val F1 0.40 and 0.26 for two seeds, against 0.22, 0.22, 0.14), but worse on wides and, for one seed, sixes.
+  As a second stage that may only turn round 1's *normal* into *leg bye*: finds 5 of 14 with 7 false alarms, against 2 of 14 with 2;
+  val macro-F1 0.741 -> 0.773 with the threshold chosen leave-one-match-out. Wide, four and six cannot change.
+- **Cut-short clips.** A window ends at the next bowler's-end shot even when that shot is too close (< 8 s) to start a new window. 42 of 104
+  train leg byes are affected. Model clips now run on to the next window (max 12 s); windows and labels are unchanged. Training: `r2x`.
+- **Six round-2 matches were never labelled:** the overnight job stopped starting new matches at 03:15. Their videos are on disk; labelling now.
+- **Rule, fixed before any `r2x` score exists:** the leg-bye stage ships only if, with its threshold chosen leave-one-match-out on val, macro-F1
+  rises by at least 0.02 and normal F1 drops by at most 0.02. Among candidates the highest such val score wins. Test is scored once, at the end.
+  With 14 val leg byes and several variants tried, the val gain will be optimistic.
