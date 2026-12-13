@@ -176,3 +176,5 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   same matches, among them the normals `r7` finds most like a leg bye). Two halves, split by match; each half is scored only by models that never saw it. Also allowed: the second look may correct a *four*
   as well as a *normal*, with the same threshold. Both are compared with the shipped system on the same 4,580 balls under the same rule (95% interval of the gain above zero, no class loses more than 0.02).
   Whatever is not ready and passed by 23:00 does not ship.
+- **21:56, late clip, rule written before its scores.** For signals shown after the 12 s clip ends: the same `r7` models also see two clips whose follow-up frames run from 10 to 18 s (never past the next ball; balls
+  with less than 13 s get none). The score is the highest of the shipped four clips and these two. Same 4,580 balls, same rule, same 23:00 limit.
