@@ -5,7 +5,7 @@
 #SBATCH --qos=medium
 #SBATCH --exclude=gnode[001-012,016-017,020-023,025-038,040-044]
 #SBATCH --cpus-per-task=8
-#SBATCH --mem-per-cpu=3500
+#SBATCH --mem-per-cpu=3000
 #SBATCH --time=24:00:00
 #SBATCH --gres=gpu:1
 #SBATCH --array=0-5
@@ -46,6 +46,6 @@ python scripts/infer.py --video "$DATA/raw/$MATCH.mp4" --out "$O" ${ARGS:-} \
   detection.weights="$DET_WEIGHTS" detection.role_classes="$DET_ROLES" detection.imgsz="$DET_IMGSZ" \
   activity.gesture=learned activity.gesture_model="$M/pose_gru" \
   activity.video_model="$M/videomae_outcome" activity.fusion_model="$M/fusion_$TAG.joblib" \
-  activity.leg_bye_model="$LB" render.workers=8
+  activity.leg_bye_model="$LB" render.workers=${SLURM_CPUS_PER_TASK:-8}
 echo "$KEY" >"$O/.key"
 echo "INFER $MATCH DONE"

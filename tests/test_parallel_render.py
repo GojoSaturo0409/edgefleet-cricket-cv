@@ -14,7 +14,7 @@ def test_chunks_cover_everything_once():
         assert c[0][0] == 0 and c[-1][1] == n and all(a[1] == b[0] for a, b in zip(c, c[1:])) and all(a < b for a, b in c)
 
 
-def test_parallel_render_matches_serial(tmp_path):
+def test_parallel_render_matches_serial(tmp_path, monkeypatch):
     src = tmp_path / "src.mp4"
     w = FFmpegWriter(src, 320, 180, 25.0)
     for i in range(400):
@@ -42,6 +42,29 @@ def test_parallel_render_matches_serial(tmp_path):
     assert out[1][:2] == out[4][:2]
     assert len(out[1][2]) == len(out[4][2]) == 400
     assert max(np.abs(a - b).mean() for a, b in zip(out[1][2], out[4][2])) < 2.5   # same frames, encoded separately
+
+    # a file on which seeking lands on the wrong frame: noticed, and rendered again from the start
+    real = cv2.VideoCapture
+
+    class BadSeek:
+        def __init__(self, v):
+            self.c = real(v)
+
+        def set(self, prop, v):
+            return self.c.set(prop, v + 7)
+
+        def __getattr__(self, k):
+            return getattr(self.c, k)
+
+    monkeypatch.setattr(cv2, "VideoCapture", BadSeek)
+    d = tmp_path / "bad"
+    d.mkdir()
+    export(str(src), d, cfg, info, shots, wins, recs, dels, 15.0)
+    monkeypatch.undo()
+    cap = cv2.VideoCapture(str(d / "output.mp4"))
+    for f in out[1][2]:
+        assert np.abs(cap.read()[1].astype(int) - f).mean() < 2.5
+    assert (d / "frames.csv").read_bytes() == out[1][1]
 
 
 def test_clip_store_reads_ahead_and_once(tmp_path, monkeypatch):

@@ -275,13 +275,11 @@ def banner_span(d: dict, n: int) -> tuple[int, int]:
     return a, min(a + n, d["end_frame"])
 
 
-def chunk_bounds(n: int, workers: int, skip_cost: float = 0.2) -> list[tuple[int, int]]:
-    """Split n frames so that every worker finishes together. A worker must first skip to its start, which costs
-    `skip_cost` of rendering a frame, so later chunks are shorter."""
+def chunk_bounds(n: int, workers: int) -> list[tuple[int, int]]:
+    """Split n frames into equal parts, one per worker."""
     if workers <= 1 or n < 50 * workers:
         return [(0, n)]
-    share = [(1 - skip_cost) ** k for k in range(workers)]
-    cut = [0, *(int(round(n * sum(share[:k + 1]) / sum(share))) for k in range(workers - 1)), n]
+    cut = [round(n * k / workers) for k in range(workers + 1)]
     return list(zip(cut, cut[1:]))
 
 
@@ -302,16 +300,26 @@ def export(video: str, out_dir: Path, cfg, info, shots, wins, recs, deliveries, 
     gc.freeze()   # otherwise each worker's garbage collector copies the shared records
     ctx = mp.get_context("fork")
     dirs = [out_dir / f".part{k:02d}" for k in range(len(parts))]
-    procs = []
-    for d, (a, b) in zip(dirs, parts):
-        shutil.rmtree(d, ignore_errors=True)
-        d.mkdir(parents=True)
-        procs.append(ctx.Process(target=_export_part, args=(d, a, b, None, *args)))
-        procs[-1].start()
-    for p in procs:
-        p.join()
-    if any(p.exitcode for p in procs):
-        raise RuntimeError(f"render workers failed: {[p.exitcode for p in procs]}")
+
+    def render(which: list[int], seek: bool) -> None:
+        procs = []
+        for k in which:
+            shutil.rmtree(dirs[k], ignore_errors=True)
+            dirs[k].mkdir(parents=True)
+            procs.append(ctx.Process(target=_export_part, args=(dirs[k], *parts[k], None, *args, seek)))
+            procs[-1].start()
+        for p in procs:
+            p.join()
+        if any(p.exitcode for p in procs):
+            raise RuntimeError(f"render workers failed: {[p.exitcode for p in procs]}")
+
+    render(list(range(len(parts))), seek=True)
+    # Seeking is fast but not exact on every file. Part 0 starts at frame 0; if the frames that follow part k are the ones
+    # part k+1 started with, part k+1 is aligned too. Parts that are not are rendered again, reading from the start.
+    bad = [k + 1 for k in range(len(parts) - 1) if (dirs[k] / "tail").read_text() != (dirs[k + 1] / "head").read_text()]
+    if bad:
+        _log(f"seek was not exact for parts {bad} of {len(parts)}: rendering from part {bad[0]} again without seeking")
+        render(list(range(bad[0], len(parts))), seek=False)
     with open(out_dir / "frames.jsonl", "wb") as f:
         for d in dirs:
             f.write((d / "frames.jsonl").read_bytes())
@@ -325,7 +333,7 @@ def export(video: str, out_dir: Path, cfg, info, shots, wins, recs, deliveries, 
 
 
 def _export_part(out_dir: Path, first: int, last: int, audio: str | None, video: str, cfg, info, shots, wins, recs, deliveries,
-                 analysis_fps: float) -> None:
+                 analysis_fps: float, seek: bool = False) -> None:
     frame_shot = {}
     for s in shots:
         for f in range(max(s.start, first), min(s.end, last)):
@@ -342,8 +350,12 @@ def _export_part(out_dir: Path, first: int, last: int, audio: str | None, video:
         writer = FFmpegWriter(out_dir / "output.mp4", info.width, info.height, info.fps, cfg.render.crf,
                               cfg.render.preset)
         cap = cv2.VideoCapture(video)
-        for _ in range(first):   # exact, unlike seeking
-            cap.grab()
+        if seek and first:
+            cap.set(cv2.CAP_PROP_POS_FRAMES, first)
+        else:
+            for _ in range(first):
+                cap.grab()
+        head = hashlib.md5()
     for i in tqdm(range(first, last), desc="pass3 export", mininterval=10, disable=first > 0):
         sid, view = frame_shot.get(i, (0, "unknown"))
         did = int(frame_win[i])
@@ -361,6 +373,8 @@ def _export_part(out_dir: Path, first: int, last: int, audio: str | None, video:
             ok, img = cap.read()
             if not ok:
                 break
+            if i < first + 3:
+                head.update(img.tobytes())
             banner = None
             for (b0, b1, oc, cf) in banners:
                 if b0 <= i < b1:
@@ -370,6 +384,13 @@ def _export_part(out_dir: Path, first: int, last: int, audio: str | None, video:
             writer.write(render_frame(img, rec, banner, analysis_fps, len(recs), deliveries, cfg.render.timeline))
     fw.close()
     if writer is not None:
+        tail = hashlib.md5()
+        for _ in range(3 if last < len(recs) else 0):
+            ok, img = cap.read()
+            tail.update(img.tobytes() if ok else b"")
+        if (first, last) != (0, len(recs)):   # checked in export()
+            (out_dir / "head").write_text(head.hexdigest())
+            (out_dir / "tail").write_text(tail.hexdigest())
         cap.release()
         writer.close(audio_src=audio)
 

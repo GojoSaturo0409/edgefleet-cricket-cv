@@ -1,6 +1,6 @@
 # Results on the test matches
 
-**Delivery outcome** (C1+C2 video x pose^0.1, 406 deliveries, labels: person-checked, model suggestions shown)
+**Delivery outcome** (C1+C2 video x pose^0.1 + leg-bye stage, 406 deliveries, labels: person-checked, model suggestions shown)
 
 - 5 classes: macro-F1 0.743, accuracy 0.884, ECE 0.046
 - 3 classes + normal: macro-F1 0.717, accuracy 0.897
@@ -25,6 +25,20 @@
 | C1+C2 video x pose^0.25 | 3 | 0.713 ± 0.022 | 0.683 ± 0.024 | 0.883 | 0.047 | 406 |
 | C1+C2 video x pose^0.5 | 3 | 0.710 ± 0.028 | 0.680 ± 0.028 | 0.882 | 0.057 | 406 |
 | C1+C2 logistic regression | 3 | 0.675 ± 0.004 | 0.661 ± 0.004 | 0.865 | 0.067 | 406 |
+| final: chosen fusion + leg-bye stage | 3 | 0.744 ± 0.001 | 0.722 ± 0.004 | 0.886 | 0.046 | 406 |
+
+**Role ablation**
+
+| detector | mode | f1_striker | f1_non_striker | f1_umpire | f1_wicketkeeper | f1_other | macro_f1_roles | macro_f1_all | frames |
+|---|---|---|---|---|---|---|---|---|---|
+| coco | det | 0.2875 | 0.0 | 0.0 | 0.0 | 0.0 | 0.0719 | 0.0575 | 300 |
+| coco | geo | 0.4387 | 0.6044 | 0.3467 | 0.3789 | 0.4495 | 0.4422 | 0.4436 | 300 |
+| coco | geo_temp | 0.4068 | 0.6306 | 0.3517 | 0.3182 | 0.4617 | 0.4268 | 0.4338 | 300 |
+| coco | vote | 0.1513 | 0.1827 | 0.0731 | 0.1645 | 0.3226 | 0.1429 | 0.1788 | 300 |
+| finetuned | det | 0.8718 | 0.8824 | 0.7955 | 0.8125 | 0.7147 | 0.8405 | 0.8154 | 300 |
+| finetuned | geo | 0.7135 | 0.8415 | 0.6713 | 0.602 | 0.6622 | 0.7071 | 0.6981 | 300 |
+| finetuned | geo_temp | 0.83 | 0.8395 | 0.72 | 0.6971 | 0.6812 | 0.7716 | 0.7536 | 300 |
+| finetuned | vote | 0.8771 | 0.8757 | 0.8073 | 0.8595 | 0.7246 | 0.8549 | 0.8289 | 300 |
 
 **Delivery detection**: recall 0.667, precision 0.822 on 132 person-marked deliveries; 0.883 of 523 reviewed windows were real deliveries
 
@@ -33,6 +47,4 @@
 **Tracking, coco detector**: MOTA 0.790, MOTP_iou 0.877, IDSW 19, FP 93, FN 92, TP 880, GT 972, IDF1 0.688, IDP 0.688, IDR 0.688, IDTP 669
 **Tracking, finetuned detector**: MOTA 0.680, MOTP_iou 0.854, IDSW 30, FP 198, FN 83, TP 889, GT 972, IDF1 0.641, IDP 0.607, IDR 0.679, IDTP 660
 
-**Speed (RTX 2080 Ti)**: bbl15_heat_scorchers 0.88x real time, eng_pak_t20i 1.28x real time, engw_nzw_t20i 1.03x real time, nz_sl_t20i3_2023 0.7x real time, wi_pak_t20i_2025 1.36x real time
-
-**Pending:** role ablation
+**Speed (RTX 2080 Ti)**: bbl15_heat_scorchers 0.88x real time, eng_pak_t20i 1.28x real time, engw_nzw_t20i 1.03x real time, wi_pak_t20i_2025 1.36x real time

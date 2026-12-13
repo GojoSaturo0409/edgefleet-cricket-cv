@@ -1,0 +1,60 @@
+{
+  "chosen": "r2x",
+  "rule": "gain >= 0.02, normal drop <= 0.02",
+  "candidates": {
+    "r2": {
+      "n_val": 814,
+      "macro_f1_before": 0.7353658451367768,
+      "macro_f1": 0.7852971215907054,
+      "per_class_before": {
+        "normal": 0.9549,
+        "wide": 0.9223,
+        "leg_bye": 0.1772,
+        "boundary_four": 0.7738,
+        "boundary_six": 0.8487
+      },
+      "per_class": {
+        "normal": 0.9546,
+        "wide": 0.9223,
+        "leg_bye": 0.4272,
+        "boundary_four": 0.7738,
+        "boundary_six": 0.8487
+      },
+      "leg_byes_found_mean": 6.333333333333333,
+      "leg_bye_calls_mean": 16.0,
+      "leg_byes": 14,
+      "threshold": 0.25,
+      "passes": true
+    },
+    "r2x": {
+      "n_val": 814,
+      "macro_f1_before": 0.7353658451367768,
+      "macro_f1": 0.7874986892444589,
+      "per_class_before": {
+        "normal": 0.9549,
+        "wide": 0.9223,
+        "leg_bye": 0.1772,
+        "boundary_four": 0.7738,
+        "boundary_six": 0.8487
+      },
+      "per_class": {
+        "normal": 0.9563,
+        "wide": 0.9223,
+        "leg_bye": 0.4365,
+        "boundary_four": 0.7738,
+        "boundary_six": 0.8487
+      },
+      "leg_byes_found_mean": 5.666666666666667,
+      "leg_bye_calls_mean": 12.666666666666666,
+      "leg_byes": 14,
+      "threshold": 0.6,
+      "passes": true
+    },
+    "r3x": {
+      "skipped": "0 of 3 seeds finished"
+    },
+    "r4x": {
+      "skipped": "0 of 3 seeds finished"
+    }
+  }
+}

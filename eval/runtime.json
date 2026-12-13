@@ -23,14 +23,6 @@
     "total_min": 156.5,
     "x_realtime": 1.03
   },
-  "nz_sl_t20i3_2023": {
-    "video_min": 224.0,
-    "segmentation_fps": 653.1,
-    "analysis_fps": 15.1,
-    "export_fps": 114.0,
-    "total_min": 319.7,
-    "x_realtime": 0.7
-  },
   "wi_pak_t20i_2025": {
     "video_min": 204.3,
     "segmentation_fps": 620.9,

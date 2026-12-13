@@ -17,12 +17,11 @@ Measured on 6 test matches that were never used for training or for choosing mod
 **suggested by a model and then checked by a person**; they were not labelled blind
 ([how the labels were made](data/README.md#4-how-the-labels-were-made)).
 
-<!-- OUTCOME ROWS: round-1 models. Re-check against eval/RESULTS.md after the final fuse/eval run, then delete this comment. -->
 | component | metric | value |
 |---|---|---|
-| delivery outcome, 5 classes (406 deliveries) | macro-F1, mean ± std of 3 seeds | 0.716 ± 0.020 |
+| delivery outcome, 5 classes (406 deliveries) | macro-F1, mean ± std of 3 seeds | 0.744 ± 0.001 |
 | | shipped model: macro-F1 / accuracy / ECE | 0.743 / 0.884 / 0.046 |
-| delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1, mean ± std · shipped model | 0.686 ± 0.022 · 0.717 |
+| delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1, mean ± std · shipped model | 0.722 ± 0.004 · 0.717 |
 | delivery detection, 5 full matches | recall | 44 of 46 |
 | delivery detection, fast-cut highlights video | recall | 44 of 86 |
 | delivery detection, all 6 | precision | 0.822 |
@@ -32,7 +31,7 @@ Measured on 6 test matches that were never used for training or for choosing mod
 
 | outcome | precision | recall | F1 | test deliveries |
 |---|---|---|---|---|
-| normal | 0.86 | 0.98 | 0.92 | 218 |
+| normal | 0.86 | 0.98 | 0.91 | 218 |
 | wide | 1.00 | 0.74 | 0.85 | 35 |
 | **leg bye** | 0.50 | 0.13 | **0.20** | **8** |
 | four | 0.89 | 0.81 | 0.85 | 101 |

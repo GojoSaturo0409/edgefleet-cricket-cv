@@ -1,5 +1,5 @@
 {
-  "model": "C1+C2 video x pose^0.1",
+  "model": "C1+C2 video x pose^0.1 + leg-bye stage",
   "split": "test",
   "test_labels": "person-checked, model suggestions shown",
   "n": 406,

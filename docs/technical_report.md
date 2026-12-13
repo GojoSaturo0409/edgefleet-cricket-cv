@@ -2,10 +2,6 @@
 
 **EdgeFleet.AI Computer Vision Assessment: technical report**
 
-<!-- DRAFT (12 Dec 2026). Every result is "TBD" until eval/ is filled. No number in this draft is an estimate:
-each one comes from data/sources.csv, data/labels/views.csv, configs/ or the code itself.
-Comments like this one are notes for Rahul and should be deleted before the PDF export. -->
-
 ## 1. Problem and summary of results
 
 ### 1.1 Problem
@@ -38,9 +34,9 @@ under-represented relative to a real match (§3.3, §8).
 
 | component | metric | value |
 |---|---|---|
-| Delivery outcome, 5 classes (normal / wide / leg bye / four / six) | macro-F1 · accuracy · ECE | TBD · TBD · TBD |
-| Delivery outcome, brief's 3 classes (wide / leg bye / boundary) + normal | macro-F1 | TBD |
-| Delivery segmentation | recall · precision · duplicate rate | TBD · TBD · TBD |
+| Delivery outcome, 5 classes (normal / wide / leg bye / four / six) | macro-F1 · accuracy · ECE | 0.743 · 0.884 · 0.046 |
+| Delivery outcome, brief's 3 classes (wide / leg bye / boundary) + normal | macro-F1 · accuracy | 0.717 · 0.897 |
+| Delivery segmentation | recall on five full matches · recall on a highlights video · precision (all six) | 0.957 · 0.512 · 0.822 |
 | Role detector (YOLO11m fine-tuned) | mAP@50 · mAP@50-95 | 0.842 · 0.761 |
 | Roles (detector alone → + temporal vote, as shipped) | macro-F1 over the 4 named roles | 0.841 → 0.855 |
 | Tracking (BoT-SORT + ReID) | IDF1 · MOTA · ID switches | 0.641 · 0.680 · 30 |
@@ -128,7 +124,8 @@ JSON Schemas for the frame and event records are in `src/cricketcv/io/schemas/` 
 
 **Our footage.** 58 videos from official channels, 207.6 h in total, listed by URL in `data/sources.csv`. 32 were collected
 first (88.9 h). 26 more full matches, all for training (118.7 h), were added in a second round to find more wides and
-leg byes. The first round has:
+leg byes. `sources.csv` also lists 31 matches that no reported result uses: 15 collected for a further training round (`r4_*`) and 16 for
+a separate leg-bye test (`lb_*`). The first round has:
 
 - **Channels:** New Zealand Cricket, ECB, Lord's, Windies Cricket, MLC Network, Betway SA20, Somerset and
   Lancashire county cricket, The Big Bash and cricket.com.au.
@@ -569,29 +566,41 @@ FPV shot* criterion instead, which also checks that the right shot starts the wi
 
 ### 5.2 Delivery outcome
 
-**Per-class results (5-class).**
+**Per-class results (5-class)**, shipped model. Its seed was chosen on validation.
 
 | class | precision | recall | F1 | support |
 |---|---|---|---|---|
-| normal | TBD | TBD | TBD | TBD |
-| wide | TBD | TBD | TBD | TBD |
-| leg bye | TBD | TBD | TBD | TBD |
-| four | TBD | TBD | TBD | TBD |
-| six | TBD | TBD | TBD | TBD |
-| **macro** | TBD | TBD | **TBD** | |
+| normal | 0.856 | 0.982 | 0.915 | 218 |
+| wide | 1.000 | 0.743 | 0.852 | 35 |
+| leg bye | 0.500 | 0.125 | 0.200 | 8 |
+| four | 0.891 | 0.812 | 0.850 | 101 |
+| six | 1.000 | 0.818 | 0.900 | 44 |
+| **macro** | 0.849 | 0.696 | **0.743** | 406 |
 
 Confusion matrices (5-class and 3-class): `eval/confusion_5class.png`, `eval/confusion_3class.png`.
-Calibration (ECE): TBD.
+Calibration (ECE): 0.046.
+
+![Confusion matrix, 5 classes](../eval/confusion_5class.png)
+
+**Most errors are events called *normal***: 36 of the 47 (19 fours, 8 wides, 6 leg byes, 3 sixes). When the model does call a wide
+or a six on this test set, it is right every time.
 
 **Ablation** (`eval/activity_ablation.csv`):
 
-| variant | 5-class macro-F1 | 3-class macro-F1 |
+| variant (mean ± std over 3 seeds) | 5-class macro-F1 | 3-class macro-F1 |
 |---|---|---|
-| C1 video model alone | TBD | TBD |
-| C2 umpire signal, rules | TBD | TBD |
-| C2 umpire signal, learned | TBD | TBD |
-| C1 + C2 fused (final) | TBD | TBD |
-| C1 **without** score-bug masking (leakage check) | TBD | TBD |
+| C1 video model alone | 0.714 ± 0.018 | 0.684 ± 0.020 |
+| C2 umpire signal, rules (no training) | 0.268 | 0.322 |
+| C2 umpire signal, learned | 0.441 ± 0.007 | 0.486 ± 0.012 |
+| C1 + C2 fused | 0.716 ± 0.020 | 0.686 ± 0.022 |
+| **C1 + C2 + second look for leg byes (final)** | **0.744 ± 0.001** | **0.722 ± 0.004** |
+| C1 **without** score-bug masking (leakage check, 1 seed) | 0.695 | 0.667 |
+
+- **The umpire signal adds almost nothing** to the video model (0.716 against 0.714). On its own it is far better than
+  chance, and learning it beats the hand-written rules (0.441 against 0.268).
+- **The second look did not change the shipped model.** None of its 406 test predictions moved. The mean rises because the
+  second look can only turn a *normal* into a *leg bye*, and it found some that the other two seeds had missed.
+- **Hiding the score bug costs nothing**: the model that could see it scored lower, so we see no sign of it reading the score.
 
 **Leg byes: what we tried.** Leg bye is the weakest class. All of this was measured on validation (814 deliveries,
 14 leg byes) with the round-1 video models; nothing here was chosen on test.
@@ -618,10 +627,11 @@ rounds had scores: the stage ships only if val macro-F1 rises by at least 0.02 a
 |---|---|---|---|---|
 | main model only | 0.18 | 1–2 of 14 | 0.735 | 0.955 |
 | + second look, round 2 models | 0.43 | 6.3 of 14, with 16 calls | 0.785 | 0.955 |
-<!-- LATER ROUNDS -->
+| **+ second look, round 2 models on longer clips (shipped)** | 0.44 | 5.7 of 14, with 12.7 calls | 0.787 | 0.956 |
 
-This is still a result on 14 leg byes. The test result is in the table above, and a larger separate test follows below.
-<!-- LEG BYE TEST -->
+This is still a result on 14 leg byes. On test the final system finds 1 of 8, so
+**leg bye is not solved**. Windows can stop before the batters have finished running, so the shipped version lets the clip run on
+to the next ball (at most 12 s).
 
 Class-balanced sampling is used in all our video training. We did not run a version without it, so we make no claim
 about its effect.

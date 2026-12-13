@@ -21,6 +21,8 @@ Section 4 says exactly where.
 * **Full matches** are needed for wides and leg byes, which highlights usually cut. Highlights are rich in fours and sixes.
 * **Variety:** men's and women's; T20I, ODI, Test and domestic or franchise T20; day and day-night; coloured kit and
   whites; one club stream with lower production values; one 2012 broadcast at lower resolution.
+* **Also listed, not used for any reported result:** 31 more matches. `r4_*` (15, train) were collected for a further training
+  round, and `lb_*` (16, split `legbye_test`) for a separate leg-bye test.
 * **Skew:** 33 of the 58 videos are Sky UK broadcasts.
 
 ## 2. Splits: by match, never by clip
