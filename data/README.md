@@ -52,6 +52,8 @@ Section 4 says exactly where.
 | Umpire signal images (Kaur, 2025, JISEM) | – | no public download found | considered, not used: 11,900 images, includes leg bye |
 | Umpire gestures (Varghese & Sebastian, 2026, Zenodo 19591064) | – | paper only | considered, not used: includes leg bye |
 | Umpire-Action-Detection (GitHub, pragadheeshadhi) | – | no licence | considered, not used: body points for leg-bye signals, not from broadcasts |
+| LCric (Agarwal et al., 2023) | – | no licence stated | considered, not used: links to 131 New Zealand domestic videos, mostly four-day matches, which look unlike our T20 and one-day footage |
+| CUAVd umpire postures | – | no public download found | considered, not used |
 | CricBench (HF) | – | Apache-2.0 | considered, not used: one match, 6 leg byes, 3 of them verified |
 | Cricket_Delivery_Videos (HF) | – | Apache-2.0 | considered, not used: no leg-bye or wide labels |
 
