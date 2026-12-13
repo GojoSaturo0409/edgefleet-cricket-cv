@@ -41,7 +41,7 @@ One command runs it: `python scripts/infer.py --video in.mp4 --out out/`. It wri
 | Role detector (YOLO11m fine-tuned) | mAP@50 · mAP@50-95 | 0.842 · 0.761 |
 | Roles (detector alone → + temporal vote, as shipped) | macro-F1 over the 4 named roles | 0.841 → 0.855 |
 | Tracking (BoT-SORT + ReID) | IDF1 · MOTA · ID switches | 0.641 · 0.680 · 30 |
-| Runtime on one RTX 2080 Ti, everything included | speed relative to real time, range over 6 test videos | 0.80× – 1.61× |
+| Runtime on one RTX 2080 Ti, without the outcome step (§5.5) | speed relative to real time, range over 6 test videos | 0.80× – 1.61× |
 
 The 6 test matches were never used for training or for choosing models. A person checked every test label, most of them with a model's suggestion visible (§3.3). The limitations are in §8, and
 every experiment, including those that did not work, is in the [technical appendix](technical_appendix.md).
@@ -101,7 +101,7 @@ JSON Schemas are in `src/cricketcv/io/schemas/` and are checked in the tests.
 
 **Our footage.** 58 videos from official channels, 207.6 h in total: New Zealand Cricket, the ECB, Lord's, Windies Cricket, MLC, SA20, county clubs, the Big Bash and others. They cover men's and women's cricket,
 T20s, ODIs and a Test, day and night games, and the graphics of several broadcasters. Full matches supply the wides and leg byes that highlights cut. On top of these, 15 more matches train only the
-leg-bye models, 18 Caribbean Premier League matches form a second validation set, and 16 matches form the separate leg-bye test.
+later video models, 18 Caribbean Premier League matches form a second validation set, and 16 matches form the separate leg-bye test.
 
 The footage is used for research and assessment only and is **not redistributed**. The repository holds URLs (`data/sources.csv`), timestamps, our labels, derived annotations and short processed demo clips.
 
@@ -434,7 +434,7 @@ One RTX 2080 Ti, per-pass speed in frames per second (`eval/runtime.json`). Pass
 | `nz_sl_t20i3_2023` | 224 | 804 | 16.4 | 212 | 246 | 0.91 |
 | `wi_pak_t20i_2025` | 204 | 752 | 16.8 | 149 | 127 | 1.61 |
 
-Pass 2 is the bottleneck. These runs shared their node with training jobs, so they are not best-case timings. Without a GPU it also works, from a fresh clone with
+Pass 2 is the bottleneck. The table leaves out the outcome step, which took 7 to 21 minutes per video on shared nodes. These runs shared their node with training jobs, so they are not best-case timings. Without a GPU it also works, from a fresh clone with
 `device=cpu`: a 24 s clip with one ball took about 3 minutes on a desktop CPU, half of it for the outcome step.
 
 ## 6. Qualitative results and failure analysis
