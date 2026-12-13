@@ -536,6 +536,10 @@ leg bye; four → four; six → six. Wickets and no-balls are not output classes
   matches the rule was not fitted on. All five scores are in `fusion_selection.json`.
 - **Decision:** if the top class is not *normal* but its probability is below 0.35, the delivery is called
   *normal*. Without a clear signal, the common class is the safer call.
+- **Second look for leg byes** (`leg_bye_stage`). A delivery that ends up *normal* goes to a second set of three VideoMAE models,
+  trained on the larger data of the later rounds (§5.2). If their mean leg-bye probability is above a threshold, the call becomes *leg
+  bye*. Nothing else can change, so wide, four and six keep the main model's scores. The training round and the threshold are chosen on
+  val (`scripts/select_legbye.py`).
 - **The brief's 3-class view:** *boundary* = four ∪ six.
 
 ## 5. Experiments
@@ -602,6 +606,20 @@ The second stage is a logistic regression on frozen DINOv2 features (104 trainin
 deliveries). Cross-validated by match, it reaches AUC 0.76 and average precision 0.18 where chance is 0.065: a real
 but weak signal. Its best row is noise. It changes five clips, one correctly and four wrongly, and the threshold
 would have been picked on the same 14 leg byes it is scored on.
+
+**What helped: more leg byes in training, used only as a second look.** Retraining the same model on the second round of matches
+(104 training leg byes instead of 41) did not raise the overall score, so it did not replace the main model. It is better at leg byes,
+though, so it now re-checks only the deliveries the main model calls *normal* (§4.7). The rule was fixed before the later
+rounds had scores: the stage ships only if val macro-F1 rises by at least 0.02 and *normal* F1 falls by no more than 0.02.
+
+| validation, threshold chosen leave-one-match-out, mean over 3 main seeds | leg-bye F1 | leg byes found | macro-F1 | *normal* F1 |
+|---|---|---|---|---|
+| main model only | 0.18 | 1–2 of 14 | 0.735 | 0.955 |
+| + second look, round 2 models | 0.43 | 6.3 of 14, with 16 calls | 0.785 | 0.955 |
+<!-- LATER ROUNDS -->
+
+This is still a result on 14 leg byes. The test result is in the table above, and a larger separate test follows below.
+<!-- LEG BYE TEST -->
 
 Class-balanced sampling is used in all our video training. We did not run a version without it, so we make no claim
 about its effect.
@@ -712,7 +730,7 @@ Failure cases to check, and to describe where they occur:
 - **Small, unbalanced data.** Leg byes are rare in real cricket, and the test set is 6 matches, so per-class
   scores for rare classes come with wide uncertainty. Supports are reported with every number.
 - **Leg bye is not solved.** Examples are scarce and the deciding cues are rarely visible. A lower threshold, a stronger
-  umpire signal and a second-stage classifier did not help on validation (§5.2).
+  umpire signal and a second-stage classifier did not help on validation. A second set of models trained on more matches did (§5.2), but most leg byes are still missed.
 - **Deliveries in fast-cut highlights are missed.** We find 44 of 86 in the highlights test video, against 44 of 46 in the
   five full matches. The likely cause is the 8 s minimum gap that stops replays being counted twice. We left it alone, as
   changing it would also move the windows our labels are tied to.
