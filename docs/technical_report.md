@@ -124,7 +124,7 @@ JSON Schemas for the frame and event records are in `src/cricketcv/io/schemas/` 
 
 **Our footage.** 58 videos from official channels, 207.6 h in total, listed by URL in `data/sources.csv`. 32 were collected
 first (88.9 h). 26 more full matches, all for training (118.7 h), were added in a second round to find more wides and
-leg byes. `sources.csv` also lists 31 matches that no reported result uses: 15 collected for a further training round (`r4_*`) and 16 for
+leg byes. `sources.csv` also lists 31 matches outside these sets: 15 collected for a further training round (`r4_*`) and 16 for
 a separate leg-bye test (`lb_*`). The first round has:
 
 - **Channels:** New Zealand Cricket, ECB, Lord's, Windies Cricket, MLC Network, Betway SA20, Somerset and
@@ -604,7 +604,7 @@ or a six on this test set, it is right every time.
 
 - **The umpire signal adds almost nothing** to the video model (0.716 against 0.714). On its own it is far better than
   chance, and learning it beats the hand-written rules (0.441 against 0.268).
-- **The second look did not change the shipped model.** None of its 406 test predictions moved. The mean rises because the
+- **The second look did not change the shipped model on this test.** None of its 406 test predictions moved. The mean rises because the
   second look can only turn a *normal* into a *leg bye*, and it found some that the other two seeds had missed.
 - **Hiding the score bug costs nothing**: the model that could see it scored lower, so we see no sign of it reading the score.
 
@@ -649,6 +649,20 @@ to the next ball (at most 12 s).
 | longer-clip models as the main model, mean of three seeds | 0.776 | 0.78 | 0.81 |
 
 Averaging models does not help. Longer clips are better for fours and worse for wides.
+
+**A separate leg-bye test.** Eight leg byes say little, so we built a second test from 15 West Indies matches that no model was
+trained on: every leg bye in the Cricsheet scorecard, each paired with the nearest ball that went for one run off the bat
+(`scripts/eval_legbye_set.py`, `eval/leg_bye_test.json`). The outcome comes from the scorecard. A vision model found the times, and a
+person checked the leg byes. The rules were fixed before any score was seen, and the full pipeline ran on its own delivery windows.
+
+| 50 leg byes and 50 look-alike singles | leg byes found | 95% interval | singles wrongly called leg bye |
+|---|---|---|---|
+| main model only | 2 (4%) | 1–13% | 0 |
+| **with the second look** | **13 (26%)** | 16–40% | **0** (at most 7%) |
+
+So the second look does help, even though it changed nothing on the main test, and it is careful: it raised no false alarm here. Three of every four
+leg byes are still missed. Half the balls in this test are leg byes, far more than in a match, so its numbers must not be
+compared with the F1 scores above. One of the 16 planned matches could not be downloaded.
 
 Class-balanced sampling is used in all our video training. We did not run a version without it, so we make no claim
 about its effect.

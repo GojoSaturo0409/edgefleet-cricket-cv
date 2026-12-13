@@ -177,7 +177,7 @@ def load_video_model(d: str | Path, device: str = "cuda:0") -> VideoOutcomeModel
 
 
 class LegByeModel:
-    """Second-stage models (directory: meta.json {threshold, extend_clip} + one VideoMAE checkpoint per seed*/)."""
+    """Second-stage models (directory: meta.json {threshold, extend_clip, max_s} + one VideoMAE checkpoint per seed*/)."""
 
     def __init__(self, d: str | Path, device: str = "cuda:0"):
         self.meta = json.loads((Path(d) / "meta.json").read_text())
@@ -187,7 +187,7 @@ class LegByeModel:
         self.threshold = float(self.meta["threshold"])
 
     def end(self, start: int, end: int, next_start: int | None, fps: float) -> int:
-        return clip_end(start, end, next_start, fps) if self.meta["extend_clip"] else end
+        return clip_end(start, end, next_start, fps, self.meta.get("max_s", 12.0)) if self.meta["extend_clip"] else end
 
     def p_leg_bye(self, video: str, start: int, end: int, fpv_end: int, next_start: int | None, fps: float) -> float:
         end = self.end(start, end, next_start, fps)

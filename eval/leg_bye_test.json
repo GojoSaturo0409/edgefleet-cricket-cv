@@ -1,0 +1,57 @@
+{
+  "listed": 110,
+  "timed": 100,
+  "seen": {
+    "leg_bye": 50,
+    "bat": 50
+  },
+  "left_out": 0,
+  "leg_byes": 50,
+  "look_alikes": 50,
+  "window_found": {
+    "leg_byes": 49,
+    "look_alikes": 48
+  },
+  "with_stage": {
+    "found": 13,
+    "recall": 0.26,
+    "recall_95": [
+      0.159,
+      0.396
+    ],
+    "false_alarms": 0,
+    "false_alarm_rate": 0.0,
+    "false_alarm_95": [
+      0.0,
+      0.071
+    ],
+    "called_on_leg_byes": {
+      "leg_bye": 13,
+      "normal": 31,
+      "no window": 1,
+      "wide": 2,
+      "boundary_four": 3
+    }
+  },
+  "main_model_only": {
+    "found": 2,
+    "recall": 0.04,
+    "recall_95": [
+      0.011,
+      0.135
+    ],
+    "false_alarms": 0,
+    "false_alarm_rate": 0.0,
+    "false_alarm_95": [
+      0.0,
+      0.071
+    ],
+    "called_on_leg_byes": {
+      "normal": 42,
+      "no window": 1,
+      "leg_bye": 2,
+      "wide": 2,
+      "boundary_four": 3
+    }
+  }
+}

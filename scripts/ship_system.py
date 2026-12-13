@@ -54,7 +54,8 @@ def main() -> None:
     V, S, G = seeds("video", c["main"]), seeds("video", c["look"]), seeds("pose", "main")
     assert len(V) == len(S) == len(G) == 3
     copy_half(V, a.models / "videomae_outcome", {"round": c["main"], "extend_clip": c["main"][-1] in "xs"})
-    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "extend_clip": c["look"][-1] in "xs", "val": c})
+    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "extend_clip": c["look"][-1] in "xs5",
+                                                  "max_s": 18.0 if c["look"] == "r5" else 12.0, "val": c})
     shutil.rmtree(a.models / "pose_gru", ignore_errors=True)
     for d in G:
         (a.models / "pose_gru" / d.name).mkdir(parents=True)
