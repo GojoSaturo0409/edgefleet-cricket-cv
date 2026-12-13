@@ -56,3 +56,4 @@ render:
   preset: veryfast
   keep_audio: true
   timeline: true
+  workers: 1             # > 1: render the video in that many parts side by side (same output, faster)

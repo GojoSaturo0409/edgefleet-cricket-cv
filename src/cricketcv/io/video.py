@@ -103,6 +103,20 @@ class FFmpegWriter:
         return self.out_path
 
 
+def join_videos(parts: list[Path], out: Path, audio_src: str | Path | None = None) -> Path:
+    """Join parts made by FFmpegWriter without re-encoding, then add the source's audio."""
+    lst = Path(out).with_suffix(".txt")
+    lst.write_text("".join(f"file '{Path(p).resolve()}'\n" for p in parts))
+    cmd = ["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", str(lst)]
+    if audio_src and has_audio(audio_src):
+        cmd += ["-i", str(audio_src), "-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-shortest"]
+    else:
+        cmd += ["-map", "0:v:0", "-c", "copy"]
+    subprocess.run([*cmd, "-movflags", "+faststart", str(out)], check=True)
+    lst.unlink()
+    return Path(out)
+
+
 def has_audio(path: str | Path) -> bool:
     out = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
                           "-of", "json", str(path)], capture_output=True, text=True)

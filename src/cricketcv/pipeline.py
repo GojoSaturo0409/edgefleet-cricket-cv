@@ -8,6 +8,7 @@ Three passes over the video:
 """
 from __future__ import annotations
 
+import gc
 import hashlib
 import json
 import pickle
@@ -22,7 +23,7 @@ from tqdm import tqdm
 from cricketcv import OUTCOMES, ROLES
 from cricketcv.activity.outcome import combine, gesture_to_outcome_probs, leg_bye_stage
 from cricketcv.activity.pose_rules import GESTURES, classify_sequence, normalise
-from cricketcv.io.video import FFmpegWriter, FrameReader, iter_small_frames, probe
+from cricketcv.io.video import FFmpegWriter, FrameReader, iter_small_frames, join_videos, probe
 from cricketcv.io.writers import FrameWriter, write_events
 from cricketcv.roles.assign import refine_shot
 from cricketcv.roles.geometry import geometry_prior
@@ -261,10 +262,60 @@ def banner_span(d: dict, n: int) -> tuple[int, int]:
     return a, min(a + n, d["end_frame"])
 
 
+def chunk_bounds(n: int, workers: int, skip_cost: float = 0.2) -> list[tuple[int, int]]:
+    """Split n frames so that every worker finishes together. A worker must first skip to its start, which costs
+    `skip_cost` of rendering a frame, so later chunks are shorter."""
+    if workers <= 1 or n < 50 * workers:
+        return [(0, n)]
+    share = [(1 - skip_cost) ** k for k in range(workers)]
+    cut = [0, *(int(round(n * sum(share[:k + 1]) / sum(share))) for k in range(workers - 1)), n]
+    return list(zip(cut, cut[1:]))
+
+
 def export(video: str, out_dir: Path, cfg, info, shots, wins, recs, deliveries, analysis_fps: float) -> None:
+    """Overlay video + frames.jsonl/csv. With render.workers > 1 the video is rendered in parts side by side, then joined."""
+    parts = chunk_bounds(len(recs), int(cfg.render.get("workers", 1)) if cfg.render.enabled else 1)
+    args = (video, cfg, info, shots, wins, recs, deliveries, analysis_fps)
+    audio = video if cfg.render.keep_audio else None
+    if len(parts) == 1:
+        _export_part(out_dir, 0, len(recs), audio, *args)
+        return
+    import multiprocessing as mp
+    import shutil
+
+    # fork shares the per-frame records; OpenCV's thread pool does not survive a fork, so it is off from here on
+    cv2.setNumThreads(0)
+    gc.collect()
+    gc.freeze()   # otherwise each worker's garbage collector copies the shared records
+    ctx = mp.get_context("fork")
+    dirs = [out_dir / f".part{k:02d}" for k in range(len(parts))]
+    procs = []
+    for d, (a, b) in zip(dirs, parts):
+        shutil.rmtree(d, ignore_errors=True)
+        d.mkdir(parents=True)
+        procs.append(ctx.Process(target=_export_part, args=(d, a, b, None, *args)))
+        procs[-1].start()
+    for p in procs:
+        p.join()
+    if any(p.exitcode for p in procs):
+        raise RuntimeError(f"render workers failed: {[p.exitcode for p in procs]}")
+    with open(out_dir / "frames.jsonl", "wb") as f:
+        for d in dirs:
+            f.write((d / "frames.jsonl").read_bytes())
+    with open(out_dir / "frames.csv", "wb") as f:
+        for k, d in enumerate(dirs):
+            b = (d / "frames.csv").read_bytes()
+            f.write(b if k == 0 else b.split(b"\n", 1)[1])   # one header
+    join_videos([d / "output.mp4" for d in dirs], out_dir / "output.mp4", audio)
+    for d in dirs:
+        shutil.rmtree(d)
+
+
+def _export_part(out_dir: Path, first: int, last: int, audio: str | None, video: str, cfg, info, shots, wins, recs, deliveries,
+                 analysis_fps: float) -> None:
     frame_shot = {}
     for s in shots:
-        for f in range(s.start, s.end):
+        for f in range(max(s.start, first), min(s.end, last)):
             frame_shot[f] = (s.shot_id, s.view)
     frame_win = np.full(len(recs) + 1, -1)
     for w in wins:
@@ -278,7 +329,9 @@ def export(video: str, out_dir: Path, cfg, info, shots, wins, recs, deliveries, 
         writer = FFmpegWriter(out_dir / "output.mp4", info.width, info.height, info.fps, cfg.render.crf,
                               cfg.render.preset)
         cap = cv2.VideoCapture(video)
-    for i in tqdm(range(len(recs)), desc="pass3 export", mininterval=10):
+        for _ in range(first):   # exact, unlike seeking
+            cap.grab()
+    for i in tqdm(range(first, last), desc="pass3 export", mininterval=10, disable=first > 0):
         sid, view = frame_shot.get(i, (0, "unknown"))
         did = int(frame_win[i])
         rec = {"frame": i, "time_s": round(i / info.fps, 3), "shot_id": int(sid), "view": view,
@@ -305,7 +358,7 @@ def export(video: str, out_dir: Path, cfg, info, shots, wins, recs, deliveries, 
     fw.close()
     if writer is not None:
         cap.release()
-        writer.close(audio_src=video if cfg.render.keep_audio else None)
+        writer.close(audio_src=audio)
 
 
 def analysis_key(video: str, cfg) -> str:
