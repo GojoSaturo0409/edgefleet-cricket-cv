@@ -147,9 +147,12 @@ def clip_end(start: int, end: int, next_start: int | None, fps: float, max_s: fl
 
 
 class VideoEnsemble:
-    """Mean probabilities of several checkpoints (directory with one VideoMAE checkpoint per seed*/) on the same clip."""
+    """Mean probabilities of several checkpoints (directory: meta.json {extend_clip} + one VideoMAE checkpoint per seed*/) on
+    the same clip."""
 
     def __init__(self, d: str | Path, device: str = "cuda:0"):
+        meta = Path(d) / "meta.json"
+        self.extend_clip = meta.exists() and bool(json.loads(meta.read_text())["extend_clip"])
         self.models = [VideoOutcomeModel(s, device) for s in sorted(Path(d).glob("seed*"))]
         self._box_cache, self.clips = {}, ClipStore()
 

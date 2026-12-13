@@ -196,7 +196,7 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
     """next_start: {delivery_id: start of the following window}, needed only when `wins` is a subset of the video's windows."""
     video_model = None
     if cfg.activity.video_model:
-        from cricketcv.activity.video_model import ClipStore, load_video_model
+        from cricketcv.activity.video_model import ClipStore, clip_end, load_video_model
 
         video_model = load_video_model(cfg.activity.video_model, cfg.device)
     gesture = None
@@ -219,15 +219,18 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
         leg_bye = LegByeModel(cfg.activity.leg_bye_model, cfg.device)
     after = [next_start.get(w.delivery_id) if next_start is not None else wins[n + 1].start if n + 1 < len(wins) else None
              for n, w in enumerate(wins)]
+    ends = [w.end for w in wins]
     if video_model:
+        if getattr(video_model, "extend_clip", False):
+            ends = [clip_end(w.start, w.end, nxt, info.fps) for w, nxt in zip(wins, after)]
         # each reader can hold ~3 GB on a long match, hence at most 4
         store = video_model.clips = ClipStore(min(4, int(cfg.render.get("workers", 1))))
         clips = []
         if leg_bye:
             for m in leg_bye.models:
                 m.clips, m._box_cache = store, video_model._box_cache
-        for w, nxt in zip(wins, after):
-            clips.append(video_model.clip(info.path, w.start, w.end, w.fpv_end))
+        for w, nxt, end in zip(wins, after, ends):
+            clips.append(video_model.clip(info.path, w.start, end, w.fpv_end))
             if leg_bye:
                 clips.append(leg_bye.models[0].clip(info.path, w.start, leg_bye.end(w.start, w.end, nxt, info.fps), w.fpv_end))
         store.prefetch(clips)
@@ -239,7 +242,7 @@ def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> l
         if gesture is not None:  # the rules still locate the signal frame for the banner
             gp = gesture(seq)
         pose_p = gesture_to_outcome_probs(gp)
-        video_p = video_model.predict(info.path, w.start, w.end, w.fpv_end) if video_model else None
+        video_p = video_model.predict(info.path, w.start, ends[n], w.fpv_end) if video_model else None
         outcome, conf, p = combine(pose_p, video_p, fusion, cfg.activity.min_signal_conf)
         second = None
         if leg_bye and outcome == "normal" and int(np.argmax(p)) == OUTCOMES.index("normal"):
