@@ -183,3 +183,7 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   These are more tries on validation matches that were already used for earlier choices, so a gain here will look a little larger than it is.
 - **22:02, still before any score:** `r12` gets a third seed if it finishes in time, because the shipped models are three-seed means. The scorer runs once with all seeds that are complete at 22:52; two-seed numbers are
   not used to decide.
+- **22:12, main decision, rule written before its scores.** So far the later models only re-check *normal* balls. They know all five classes, so they can also vote in the main decision. Candidates: mean of the round-1 models
+  with (a) `r7`, (b) `r3x` and `r7`, (c) `r7` and `r10`, (d) `r12` when it is done, (e) `r7` and `r12`; `r7`, `r10` and `r12` as the mean of their four shifted clips. Each group of three seeds has the same weight. Then umpire signal^0.5
+  and the shipped second look, as now. Each also with a factor on *normal* (0.35 to 2), chosen leave-one-match-out. Reference: the shipped system. Same rule (interval of the gain above zero, no class loses more
+  than 0.02), highest macro-F1 wins, same 23:00 limit. The test set is scored once, only for the winner.
