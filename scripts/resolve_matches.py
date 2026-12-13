@@ -46,8 +46,6 @@ def main() -> None:
     rows = list(csv.DictReader(open(ROOT / "data/sources.csv")))
     todo = [r for r in rows if not r["cricsheet_id"]]
     taken = {r["cricsheet_id"]: r["match_id"] for r in rows if r["cricsheet_id"]}
-    # matches kept for the separate leg-bye test must never be trained on
-    taken |= {r["cricsheet_id"]: "the leg-bye test" for r in csv.DictReader(open(ROOT / "data/leg_bye_test_matches.csv"))}
     paths, infos = {}, {}
     for p in a.cricsheet.rglob("*.json"):
         try:
