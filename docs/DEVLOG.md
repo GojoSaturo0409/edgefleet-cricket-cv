@@ -178,3 +178,6 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   Whatever is not ready and passed by 23:00 does not ship.
 - **21:56, late clip, rule written before its scores.** For signals shown after the 12 s clip ends: the same `r7` models also see two clips whose follow-up frames run from 10 to 18 s (never past the next ball; balls
   with less than 13 s get none). The score is the highest of the shipped four clips and these two. Same 4,580 balls, same rule, same 23:00 limit.
+- **21:58, full candidate list of the last round, before any score:** `r7@4` on *normal* and *four*; `r12@4`; mean of `r7@4` and `r12@4`; `r7@4` with the late clips; the last three each on *normal* only and on
+  *normal* and *four*. `r12` scores for a CPL match come only from the models that did not train on it; for the five first validation matches, which neither half trained on, they are the mean of both halves.
+  These are more tries on validation matches that were already used for earlier choices, so a gain here will look a little larger than it is.
