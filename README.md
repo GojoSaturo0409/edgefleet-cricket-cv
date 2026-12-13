@@ -6,6 +6,8 @@ End-to-end cricket broadcast analysis. Input a raw match video; the pipeline ret
 * **players with roles**: `striker`, `non_striker`, `umpire`, `wicketkeeper` and `other`, each with a box, a track ID and a confidence;
 * an **annotated MP4**, per-frame **JSONL/CSV** and a per-delivery **events.json**.
 
+![Output frames: a leg bye, two wides, a four and a six](docs/figures/outputs.jpg)
+
 > Research / assessment use only. Raw broadcast footage is **not** redistributed. The repo lists videos by URL
 > (`data/sources.csv`) and contains only our labels, derived annotations and short processed demo clips.
 
