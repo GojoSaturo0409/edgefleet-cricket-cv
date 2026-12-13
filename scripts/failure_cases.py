@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Most confident wrong outcomes on person-checked TEST deliveries -> eval/failure_cases/*.jpg + README.md.
 
-Each image shows four moments of the delivery. Explanations are left for a person to write.
+Each image shows four moments of the delivery. The explanations come from eval/failure_notes.csv, written after looking at the frames.
 python scripts/failure_cases.py --data $DATA --runs $RUNS/infer_test/final [--n 10]
 """
 import argparse
@@ -31,6 +31,7 @@ def main() -> None:
             if t and t != d["outcome"] and t not in ("wicket", "no_ball"):
                 bad.append((d["outcome_conf"], p.parent.name, d, t))
     bad.sort(key=lambda x: -x[0])
+    notes = {(r["match_id"], int(r["start_s"])): r["why"] for r in csv.DictReader(open(ROOT / "eval/failure_notes.csv"))}
     out = ROOT / "eval/failure_cases"
     out.mkdir(parents=True, exist_ok=True)
     lines = ["# Failure cases", "", "| image | match | truth | predicted | confidence | why |", "|---|---|---|---|---|---|"]
@@ -42,7 +43,8 @@ def main() -> None:
             tiles.append(cv2.resize(im, (480, 270)) if ok else np.zeros((270, 480, 3), np.uint8))
         name = f"{k:02d}_{t}_as_{d['outcome']}.jpg"
         cv2.imwrite(str(out / name), np.hstack(tiles), [cv2.IMWRITE_JPEG_QUALITY, 85])
-        lines.append(f"| [{name}]({name}) | {m} at {d['start_s']:.0f} s | {t} | {d['outcome']} | {conf:.2f} | TODO |")
+        lines.append(f"| [{name}]({name}) | {m} at {d['start_s']:.0f} s | {t} | {d['outcome']} | {conf:.2f} | "
+                     f"{notes.get((m, round(d['start_s'])), 'TODO')} |")
     (out / "README.md").write_text("\n".join(lines) + "\n")
     print(f"{len(bad)} errors on verified test deliveries, {min(len(bad), a.n)} exported")
 

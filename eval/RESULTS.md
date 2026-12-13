@@ -47,4 +47,4 @@
 **Tracking, coco detector**: MOTA 0.790, MOTP_iou 0.877, IDSW 19, FP 93, FN 92, TP 880, GT 972, IDF1 0.688, IDP 0.688, IDR 0.688, IDTP 669
 **Tracking, finetuned detector**: MOTA 0.680, MOTP_iou 0.854, IDSW 30, FP 198, FN 83, TP 889, GT 972, IDF1 0.641, IDP 0.607, IDR 0.679, IDTP 660
 
-**Speed (RTX 2080 Ti)**: bbl15_heat_scorchers 0.88x real time, eng_pak_t20i 1.28x real time, engw_nzw_t20i 1.03x real time, wi_pak_t20i_2025 1.36x real time
+**Speed (RTX 2080 Ti)**: bbl15_heat_scorchers 0.75x real time, eng_pak_t20i 1.59x real time, engw_nzw_t20i 1.35x real time, wi_pak_t20i_2025 1.71x real time

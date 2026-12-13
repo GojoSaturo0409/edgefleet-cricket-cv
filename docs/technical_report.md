@@ -727,24 +727,24 @@ The frames also show two weaknesses. On close-ups **the umpire is often labelled
 are from the bowler's end. One large person can also get **several overlapping boxes**. Neither affects the outcome: the umpire-signal
 stream picks its person by size, not by role.
 
-<!-- TODO: fill from eval/failure_cases/ once inference on test has run. Write each case only after seeing it. -->
+**The ten most confident mistakes on test** are all real events called *normal* (4 leg byes, 5 fours, 1 wide). The images and a note on each
+are in [`eval/failure_cases`](../eval/failure_cases/README.md). They fall into four groups:
+
+| what went wrong | cases | example |
+|---|---|---|
+| **Leg bye with no umpire signal in the frames we looked at** | 4 | the batters run one, exactly as for a normal single |
+| **Four whose ball is not clearly seen crossing the rope** | 3 | a fielder dives at the rope; it looks like a save, but the score goes from 41 to 45 |
+| **Wide cut straight to close-ups** | 1 | no umpire signal in the frames we looked at |
+| **Problem with the window itself** | 2 | a replay of the previous ball's four, counted as a new ball; a window that runs on into later balls of an edited video |
+
+In most of these cases the decisive moment is not on screen, or is only a few pixels wide. The score would reveal it, but we hide the score from the
+model on purpose. The two window problems still count as errors in our scores.
 
 **Seen while reviewing the val windows** (data problems, not model errors):
 
 - replays from the opposite end that pass as a new bowler's-end shot, such as those after a six or a diving catch;
 - windows that end before the ball reaches the rope or a fielder;
 - windows that start when the batters are already running or the ball is dead.
-
-Failure cases to check, and to describe where they occur:
-
-- night games and floodlight glare;
-- non-standard camera angles and the 2012 broadcast;
-- umpires in coloured kit;
-- the keeper standing up to spin;
-- overlapping players at the crease;
-- replays not caught by the 8 s rule;
-- leg byes that run for four;
-- signals that are cut away from or happen off-screen.
 
 ## 7. Assumptions
 
