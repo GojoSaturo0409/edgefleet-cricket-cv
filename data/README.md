@@ -137,6 +137,8 @@ Camera views: `labels/views.csv` holds 7,639 frames from the 26 round-1 train an
 | path | content |
 |---|---|
 | `sources.csv` | every video: URL, channel, match details, split |
+| `labels/windows.csv` | every labelled delivery window: frames, times, label and who or what set it. Round-2 training matches start with `r2_`; the main models use the other training matches |
+| `labels/windows_r2x.csv` | training rows for the leg-bye second look: both rounds, longer clips, at most 4,222 normals |
 | `labels/verified/` | reviewed val and test outcomes, with the first guess next to each |
 | `labels/role_corrections/` | reviewed test boxes and roles |
 | `labels/gt_tracks/`, `labels/tracks_raw/` | track ground truth as used, and as saved by the tool |
