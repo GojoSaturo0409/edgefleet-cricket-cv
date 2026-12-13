@@ -856,7 +856,11 @@ Smaller points:
 
 ## 10. Future work
 
-The first thing we would add is **ball tracking**, so that wides and leg byes no longer depend on seeing the umpire. Detecting the contact between ball and pad, and
+Leg byes come first. The video model sees the whole picture shrunk to 224×224, where a tap on the knee is a few pixels, and it still misses many signals that are on screen.
+A second model that sees only the umpire, enlarged, should do better. Our quick attempts with body poses and frozen image features were too weak, because many other poses look like
+a tap, so it needs a few hundred marked signals to train on. More leg byes would help as well: the shipped models learned from 136.
+
+Next is **ball tracking**, so that wides and leg byes no longer depend on seeing the umpire. Detecting the contact between ball and pad, and
 whether the batters run, would separate leg byes from ordinary runs. Public ball-by-ball commentary could help to build the training set for that: it often says how a leg bye
 happened ("wears it on the pads"), so it could pick out the balls where the contact is clear.
 
