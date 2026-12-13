@@ -252,6 +252,14 @@ def classify_windows(cfg, info, wins, pose) -> list[dict]:
 
 
 # ----------------------------------------------------------------------------------------------- pass 3
+def banner_span(d: dict, n: int) -> tuple[int, int]:
+    """Frames [a, b) that show a delivery's banner: n frames from the umpire signal, or the last n of its window. Never past
+    the window's end, where the next ball may already be running."""
+    last = max(d["start_frame"], d["end_frame"] - n)
+    a = last if d["umpire_signal_frame"] is None else min(d["umpire_signal_frame"], last)
+    return a, min(a + n, d["end_frame"])
+
+
 def export(video: str, out_dir: Path, cfg, info, shots, wins, recs, deliveries, analysis_fps: float) -> None:
     frame_shot = {}
     for s in shots:
@@ -260,11 +268,8 @@ def export(video: str, out_dir: Path, cfg, info, shots, wins, recs, deliveries, 
     frame_win = np.full(len(recs) + 1, -1)
     for w in wins:
         frame_win[w.start:w.end] = w.delivery_id
-    # Banner: from the umpire signal (or window end - 1 s) for banner_seconds.
-    banners = []
-    for d in deliveries:
-        s = d["umpire_signal_frame"] or max(d["start_frame"], d["end_frame"] - int(info.fps))
-        banners.append((s, s + int(cfg.render.banner_seconds * info.fps), d["outcome"], d["outcome_conf"]))
+    banners = [(*banner_span(d, int(cfg.render.banner_seconds * info.fps)), d["outcome"], d["outcome_conf"])
+               for d in deliveries]
     fw = FrameWriter(out_dir)
     writer = None
     cap = None

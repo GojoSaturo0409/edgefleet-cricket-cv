@@ -32,3 +32,12 @@ def test_clip_end():
     assert clip_end(0, 75, 200, 25) == 200      # never into the next window
     assert clip_end(0, 300, 310, 25) == 300     # already full length
     assert clip_end(0, 75, None, 25) == 75      # last window of the video
+
+
+def test_banner_stays_inside_its_window():
+    from cricketcv.pipeline import banner_span
+
+    for sig in (None, 120, 290):
+        a, b = banner_span({"start_frame": 0, "end_frame": 300, "umpire_signal_frame": sig}, 75)
+        assert 0 <= a < b <= 300 and b - a == 75
+    assert banner_span({"start_frame": 10, "end_frame": 60, "umpire_signal_frame": None}, 75) == (10, 60)
