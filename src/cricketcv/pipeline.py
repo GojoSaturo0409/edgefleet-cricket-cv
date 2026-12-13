@@ -191,7 +191,8 @@ def analyse(video: str, cfg, info, shots, wins) -> tuple[list, dict, dict]:
 
 
 # ----------------------------------------------------------------------------------------------- outcomes
-def classify_windows(cfg, info, wins, pose) -> list[dict]:
+def classify_windows(cfg, info, wins, pose, next_start: dict | None = None) -> list[dict]:
+    """next_start: {delivery_id: start of the following window}, needed only when `wins` is a subset of the video's windows."""
     video_model = None
     if cfg.activity.video_model:
         from cricketcv.activity.video_model import VideoOutcomeModel, close_reader
@@ -227,7 +228,7 @@ def classify_windows(cfg, info, wins, pose) -> list[dict]:
         outcome, conf, p = combine(pose_p, video_p, fusion, cfg.activity.min_signal_conf)
         second = None
         if leg_bye and outcome == "normal" and int(np.argmax(p)) == OUTCOMES.index("normal"):
-            nxt = wins[n + 1].start if n + 1 < len(wins) else None
+            nxt = next_start.get(w.delivery_id) if next_start is not None else wins[n + 1].start if n + 1 < len(wins) else None
             second = leg_bye.p_leg_bye(info.path, w.start, w.end, w.fpv_end, nxt, info.fps)
             p = leg_bye_stage(p, second, leg_bye.threshold)
             outcome, conf = OUTCOMES[int(np.argmax(p))], float(p.max())

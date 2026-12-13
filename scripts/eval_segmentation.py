@@ -35,9 +35,10 @@ def main() -> None:
     matches = [m for m, s in split.items() if s == a.split]
 
     per_match, tot = {}, defaultdict(int)
-    for m in matches:
+    # <match>.csv is the mid-match span; <match>_A.csv and <match>_B.csv are the later spans at 20% and 75% of the video
+    for m, name in [(m, m + x) for m in matches for x in ("", "_A", "_B")]:
         seg_p = a.data / "seg" / f"{m}.json"
-        gt_p = ROOT / "data/labels/gt_deliveries" / f"{m}.csv"
+        gt_p = ROOT / "data/labels/gt_deliveries" / f"{name}.csv"
         if not seg_p.exists() or not gt_p.exists():
             continue
         seg = json.loads(seg_p.read_text())
@@ -58,7 +59,7 @@ def main() -> None:
         fp = len(wins) - len(used)
         r = {"span_s": span, "gt": len(gt), "pred": len(wins), "tp": tp, "fp": fp, "duplicates": dup,
              "recall": tp / max(len(gt), 1), "precision": tp / max(len(wins), 1)}
-        per_match[m] = r
+        per_match[name] = r
         for k in ("gt", "pred", "tp", "fp", "duplicates"):
             tot[k] += r[k]
 
