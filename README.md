@@ -25,7 +25,7 @@ Measured on 6 test matches that were never used for training or for choosing mod
 | delivery detection, fast-cut highlights video | recall | 44 of 86 |
 | delivery detection, all 6 | precision | 0.822 |
 | role detector (YOLO11m, fine-tuned), 300 images | mAP@50 / mAP@50-95 | 0.842 / 0.761 |
-| role refinement (detector → + track vote and one-per-role assignment) | macro-F1, 4 roles, 60 **validation** images | 0.882 → 0.916 |
+| player roles (detector → + track vote and one-per-role assignment), 300 images | macro-F1, 4 named roles | 0.841 → 0.855 |
 | tracking (BoT-SORT + ReID), 3 clips | IDF1 / MOTA / ID switches | 0.641 / 0.680 / 30 |
 
 | outcome | precision | recall | F1 | test deliveries |
@@ -74,6 +74,7 @@ video ─► [A] shot cuts + view classifier ─► delivery windows (FPV shot +
           └─► [C] per window: C1 VideoMAE-B (FPV + follow-up frames, score bug masked)
                               C2 umpire-signal stream (pose keypoints ─► BiGRU / rule baseline)
                               late fusion (rule chosen on val by leave-one-match-out)
+                              second look at "normal" balls for leg byes (3 VideoMAE models trained on more matches)
                                    ─► [D] renderer + JSONL/CSV/events exporters
 ```
 
@@ -83,7 +84,7 @@ bug is used **only to build weak labels** and is blacked out in the outcome mode
 the blackout did no better (0.695, one seed, against 0.714), so reading the score is not what drives the results.
 
 We also built a pitch-geometry prior for the roles. The stock detector needs it, because it only knows "person". With our
-fine-tuned detector it **lowers** role F1 (0.882 → 0.788 on validation), so it is off by default.
+fine-tuned detector it **lowers** role F1 (0.882 → 0.788 on validation, 0.841 → 0.707 on test), so it is off by default.
 
 ## Data
 
