@@ -35,13 +35,14 @@ One command runs it: `python scripts/infer.py --video in.mp4 --out out/`. It wri
 | component | metric | value |
 |---|---|---|
 | Delivery outcome, 5 classes (normal / wide / leg bye / four / six) | macro-F1 · accuracy · ECE | 0.790 · 0.899 · 0.041 |
+| The same, read from the pipeline's own output on the six videos | macro-F1 · accuracy · ECE | 0.777 · 0.902 · 0.038 |
 | Delivery outcome, brief's 3 classes (wide / leg bye / boundary) + normal | macro-F1 · accuracy | 0.764 · 0.906 |
 | Separate leg-bye test, 55 leg byes and 55 singles | leg byes found · false alarms | 29 (53%) · 0 |
 | Delivery segmentation | recall on five full matches · recall on a highlights video · precision (all six) | 0.976 · 0.512 · 0.816 |
 | Role detector (YOLO11m fine-tuned) | mAP@50 · mAP@50-95 | 0.842 · 0.761 |
 | Roles (detector alone → + temporal vote, as shipped) | macro-F1 over the 4 named roles | 0.841 → 0.855 |
 | Tracking (BoT-SORT + ReID) | IDF1 · MOTA · ID switches | 0.641 · 0.680 · 30 |
-| Runtime on one RTX 2080 Ti, without the outcome step (§5.5) | speed relative to real time, range over 6 test videos | 0.80× – 1.61× |
+| Runtime on one RTX 2080 Ti, everything included | speed relative to real time, range over 6 test videos | 0.42× – 1.58× |
 
 The 6 test matches were never used for training or for choosing models. A person checked every test label, most of them with a model's suggestion visible (§3.3). The limitations are in §8, and
 every experiment, including those that did not work, is in the [technical appendix](technical_appendix.md).
@@ -355,6 +356,9 @@ A delivery counts as found if its release lies inside the bowler's-end part of a
 
 ![Confusion matrix, 5 classes](../eval/confusion_5class.png)
 
+**The pipeline gives the same answers.** These scores come from saved clips. The full pipeline, run on the six videos, makes the same call on 403 of the 406 balls. The other three are borderline leg-bye calls in one match, and they go two
+the right way and one the wrong way: macro-F1 0.777, accuracy 0.902, 2 of 8 leg byes with 4 false alarms. One rare ball moves the macro-F1 by more than 0.01.
+
 The 95% interval of the macro-F1 is 0.72 to 0.85, because the rare classes are small. Most errors are events called *normal* (30 of 41): the system is careful, and when it does call a wide, a four or a six it is
 almost always right.
 
@@ -425,16 +429,16 @@ The stock detector tracks people better but cannot tell their roles. The clips w
 
 One RTX 2080 Ti, per-pass speed in frames per second (`eval/runtime.json`). Pass 2 runs only inside delivery windows.
 
-| video | length (min) | pass 1, segmentation | pass 2, people and pose | pass 3, render and export | total (min) | × real time |
-|---|---|---|---|---|---|---|
-| `bbl15_heat_scorchers` | 10 | 631 | 17.3 | 112 | 11 | 0.88 |
-| `eng_pak_t20i` | 188 | 808 | 17.0 | 146 | 126 | 1.49 |
-| `engw_nzw_t20i` | 162 | 802 | 17.5 | 152 | 127 | 1.28 |
-| `mlc26_wf_miny` | 224 | 768 | 17.3 | 214 | 279 | 0.80 |
-| `nz_sl_t20i3_2023` | 224 | 804 | 16.4 | 212 | 246 | 0.91 |
-| `wi_pak_t20i_2025` | 204 | 752 | 16.8 | 149 | 127 | 1.61 |
+| video | length (min) | pass 1, segmentation | pass 2, people and pose | outcomes (min) | pass 3, render and export | total (min) | × real time |
+|---|---|---|---|---|---|---|---|
+| `bbl15_heat_scorchers` | 10 | 631 | 17.3 | 7 | 33 | 24 | 0.42 |
+| `eng_pak_t20i` | 188 | 808 | 17.0 | 11 | 229 | 123 | 1.53 |
+| `engw_nzw_t20i` | 162 | 802 | 17.5 | 10 | 271 | 122 | 1.32 |
+| `mlc26_wf_miny` | 224 | 768 | 17.3 | 21 | 379 | 273 | 0.82 |
+| `nz_sl_t20i3_2023` | 224 | 804 | 16.4 | 15 | 337 | 242 | 0.93 |
+| `wi_pak_t20i_2025` | 204 | 752 | 16.8 | 11 | 203 | 129 | 1.58 |
 
-Pass 2 is the bottleneck. The table leaves out the outcome step, which took 7 to 21 minutes per video on shared nodes. These runs shared their node with training jobs, so they are not best-case timings. Without a GPU it also works, from a fresh clone with
+Pass 2 is the bottleneck. The outcome step is timed from the job logs. `bbl15_heat_scorchers` had only two CPU cores, which explains its slow outcome and render steps. These runs shared their node with training jobs, so they are not best-case timings. Without a GPU it also works, from a fresh clone with
 `device=cpu`: a 24 s clip with one ball took about 3 minutes on a desktop CPU, half of it for the outcome step.
 
 ## 6. Qualitative results and failure analysis
@@ -482,7 +486,7 @@ settings count frames and were tuned for 25–30 fps (§8).
 
 ## 8. Limitations
 
-- **Leg byes are only partly solved.** On the 6 test matches the system finds 3 of 8 and makes 6 false calls; on the larger validation set it finds 18 of 71. Often nothing on screen shows what it was: in about 30 missed validation leg byes we looked at, the umpire's
+- **Leg byes are only partly solved.** On the 6 test matches the system finds 3 of 8 and makes 6 false calls (2 and 4 in the full pipeline's output); on the larger validation set it finds 18 of 71. Often nothing on screen shows what it was: in about 30 missed validation leg byes we looked at, the umpire's
   signal could be seen in about 6.
 - **The test set is small.** 6 matches and 406 deliveries, with 8 leg byes. The macro-F1 could be anywhere from 0.72 to 0.85.
 - **Labels were not made blind.** One person checked the test labels with model suggestions visible, so their error rate is not known. Training labels are automatic, and the second validation set uses scorecard labels that nobody checked.

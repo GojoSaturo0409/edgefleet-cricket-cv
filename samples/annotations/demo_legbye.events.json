@@ -5,7 +5,7 @@
   "width": 1280,
   "height": 720,
   "runtime": {
-    "pass1_s": 1.9083406925201416,
+    "pass1_s": 2.8126718997955322,
     "frames": 960,
     "shots": 7,
     "deliveries": 1,
@@ -14,10 +14,10 @@
       "fpv": 1,
       "wide_field": 2
     },
-    "pass2_s": 22.716380834579468,
+    "pass2_s": 27.689077377319336,
     "frames_analysed": 288,
-    "analysis_fps": 13.693288652570986,
-    "pass3_s": 8.59969425201416
+    "analysis_fps": 11.793795529431641,
+    "pass3_s": 10.038939237594604
   },
   "shots": [
     {
@@ -65,22 +65,22 @@
       "end_s": 29.029,
       "fpv_shot_id": 2,
       "outcome": "leg_bye",
-      "outcome_conf": 0.9525,
+      "outcome_conf": 0.956,
       "boundary": false,
       "probs": {
-        "normal": 0.0467,
+        "normal": 0.0431,
         "wide": 0.0003,
-        "leg_bye": 0.9525,
+        "leg_bye": 0.956,
         "boundary_four": 0.0002,
         "boundary_six": 0.0003
       },
       "stream_probs": {
         "video": {
-          "normal": 0.8466,
-          "wide": 0.0216,
-          "leg_bye": 0.1,
-          "boundary_four": 0.0159,
-          "boundary_six": 0.0159
+          "normal": 0.3204,
+          "wide": 0.016,
+          "leg_bye": 0.6341,
+          "boundary_four": 0.0147,
+          "boundary_six": 0.0147
         },
         "pose": {
           "normal": 0.7624,
@@ -89,7 +89,7 @@
           "boundary_four": 0.0475,
           "boundary_six": 0.087
         },
-        "leg_bye_stage": 0.9525
+        "leg_bye_stage": 0.956
       },
       "gesture_probs": {
         "none": 0.7624,

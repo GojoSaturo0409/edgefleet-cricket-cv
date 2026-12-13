@@ -1,0 +1,74 @@
+{
+ "deliveries": 406,
+ "same_call": 403,
+ "scored_from_saved_clips": {
+  "macro_f1": 0.7901,
+  "accuracy": 0.899,
+  "ece": 0.0414
+ },
+ "full_pipeline_output": {
+  "macro_f1": 0.7772,
+  "accuracy": 0.9015,
+  "ece": 0.0384,
+  "three_class_macro_f1": 0.748,
+  "leg_byes_found": 2,
+  "leg_bye_false_alarms": 4,
+  "confusion": [
+   [
+    215,
+    0,
+    3,
+    0,
+    0
+   ],
+   [
+    7,
+    27,
+    1,
+    0,
+    0
+   ],
+   [
+    5,
+    0,
+    2,
+    1,
+    0
+   ],
+   [
+    17,
+    0,
+    0,
+    83,
+    1
+   ],
+   [
+    2,
+    1,
+    0,
+    2,
+    39
+   ]
+  ]
+ },
+ "different": [
+  {
+   "ball": "wi_pak_t20i_2025,29",
+   "truth": "normal",
+   "clips": "leg_bye",
+   "pipeline": "normal"
+  },
+  {
+   "ball": "wi_pak_t20i_2025,248",
+   "truth": "normal",
+   "clips": "leg_bye",
+   "pipeline": "normal"
+  },
+  {
+   "ball": "wi_pak_t20i_2025,284",
+   "truth": "leg_bye",
+   "clips": "leg_bye",
+   "pipeline": "normal"
+  }
+ ]
+}

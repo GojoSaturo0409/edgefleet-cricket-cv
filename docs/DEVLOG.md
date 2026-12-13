@@ -194,3 +194,5 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
 - **22:24, results of the last leg-bye round.** `r12` with two seeds (the third was stopped to free the GPUs): second look by `r12` 0.701, 16 found of 59 calls; mean with `r7` 0.716, interval touches zero; second look on *four* as well
   0.720, 19 found of 42 calls, interval from 0.000. None passes. In the main decision `r7` + `r12` gives 0.753 against 0.748 shipped: nearly the same, and out of the choice since 22:13. The late clips were not finished: the job was stopped for the final renders.
 - **22:36, separate leg-bye test with nine voting models:** 29 of 55 found (53%, before 25), no false alarm on the 55 singles. Without the second look the nine models find 5.
+- **23:16, the final renders against the scores:** the full pipeline makes the same call on 403 of 406 test balls. Three borderline leg-bye calls in `wi_pak_t20i_2025` differ (look score 0.51 to 0.55 from saved clips, 0.24 to 0.49 in the
+  pipeline). From the pipeline's output: macro-F1 0.777, accuracy 0.902. Both numbers are in the report. The run time now includes the outcome step, taken from the logs.

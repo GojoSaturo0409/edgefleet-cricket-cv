@@ -1,114 +1,100 @@
 {
-  "video": "engw_nzw_t20i.mp4",
-  "fps": 29.97002997002997,
-  "n_frames": 290333,
+  "video": "nz_sl_t20i3_2023.mp4",
+  "fps": 50.0,
+  "n_frames": 672081,
   "width": 1280,
   "height": 720,
   "runtime": {
-    "pass1_s": 361.91123962402344,
-    "frames": 290333,
-    "shots": 1081,
-    "deliveries": 285,
+    "pass1_s": 836.2983901500702,
+    "frames": 672081,
+    "shots": 1446,
+    "deliveries": 291,
     "views": {
-      "fpv": 347,
-      "closeup": 536,
-      "wide_field": 141,
-      "graphics": 50,
-      "replay": 7
+      "graphics": 92,
+      "closeup": 625,
+      "wide_field": 397,
+      "fpv": 323,
+      "replay": 9
     },
-    "pass2_s": 5324.186604499817,
-    "frames_analysed": 88096,
-    "analysis_fps": 17.549451509367373,
-    "pass3_s": 1909.6798675060272
+    "pass2_s": 10753.546738862991,
+    "frames_analysed": 165940,
+    "analysis_fps": 16.373086914976138,
+    "pass3_s": 1994.0075829029083
   },
   "shots": [
     {
-      "shot_id": 879,
-      "start": 234238,
-      "end": 234962,
-      "view": "closeup",
-      "view_conf": 0.9586206896551724
+      "shot_id": 363,
+      "start": 165224,
+      "end": 165706,
+      "view": "wide_field",
+      "view_conf": 1.0
     },
     {
-      "shot_id": 880,
-      "start": 234962,
-      "end": 235069,
+      "shot_id": 364,
+      "start": 165706,
+      "end": 165950,
       "view": "fpv",
-      "view_conf": 1.0
+      "view_conf": 0.9
     },
     {
-      "shot_id": 881,
-      "start": 235069,
-      "end": 235244,
+      "shot_id": 365,
+      "start": 165950,
+      "end": 166160,
       "view": "wide_field",
       "view_conf": 1.0
     },
     {
-      "shot_id": 882,
-      "start": 235244,
-      "end": 235325,
+      "shot_id": 366,
+      "start": 166160,
+      "end": 166711,
       "view": "closeup",
       "view_conf": 1.0
-    },
-    {
-      "shot_id": 883,
-      "start": 235325,
-      "end": 235433,
-      "view": "closeup",
-      "view_conf": 1.0
-    },
-    {
-      "shot_id": 884,
-      "start": 235433,
-      "end": 235820,
-      "view": "wide_field",
-      "view_conf": 0.6493506493506493
     }
   ],
   "deliveries": [
     {
-      "delivery_id": 235,
-      "start_frame": 234962,
-      "end_frame": 235322,
-      "start_s": 7839.899,
-      "end_s": 7851.911,
-      "fpv_shot_id": 880,
+      "delivery_id": 86,
+      "start_frame": 165706,
+      "end_frame": 166306,
+      "start_s": 3314.12,
+      "end_s": 3326.12,
+      "fpv_shot_id": 364,
       "outcome": "boundary_four",
-      "outcome_conf": 0.9923,
+      "outcome_conf": 0.9871,
       "boundary": true,
       "probs": {
-        "normal": 0.0034,
-        "wide": 0.0012,
-        "leg_bye": 0.0018,
-        "boundary_four": 0.9923,
-        "boundary_six": 0.0014
+        "normal": 0.0068,
+        "wide": 0.0018,
+        "leg_bye": 0.0024,
+        "boundary_four": 0.9871,
+        "boundary_six": 0.0019
       },
       "stream_probs": {
         "video": {
-          "normal": 0.0075,
-          "wide": 0.0082,
-          "leg_bye": 0.0077,
-          "boundary_four": 0.972,
-          "boundary_six": 0.0047
+          "normal": 0.0094,
+          "wide": 0.0105,
+          "leg_bye": 0.0101,
+          "boundary_four": 0.9608,
+          "boundary_six": 0.0091
         },
         "pose": {
-          "normal": 0.1442,
-          "wide": 0.014,
-          "leg_bye": 0.0377,
-          "boundary_four": 0.7437,
-          "boundary_six": 0.0604
+          "normal": 0.0976,
+          "wide": 0.0214,
+          "leg_bye": 0.0428,
+          "boundary_four": 0.8059,
+          "boundary_six": 0.0323
         }
       },
       "gesture_probs": {
-        "none": 0.1442,
-        "wide": 0.014,
-        "leg_bye": 0.0377,
-        "four": 0.7437,
-        "six": 0.0604,
+        "none": 0.0976,
+        "wide": 0.0214,
+        "leg_bye": 0.0428,
+        "four": 0.8059,
+        "six": 0.0323,
         "out": 0.0,
         "no_ball": 0.0
       },
-      "umpire_signal_frame": 235069
+      "umpire_signal_frame": 165950
     }
   ]
 }

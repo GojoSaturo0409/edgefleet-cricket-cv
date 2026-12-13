@@ -1,12 +1,12 @@
 {
   "demo_wide": {
-    "match": "nz_sl_t20i3_2023",
+    "match": "engw_nzw_t20i",
     "split": "test",
-    "delivery_id": 135,
-    "start_s": 5726.3,
-    "end_s": 5744.3,
+    "delivery_id": 11,
+    "start_s": 374.34,
+    "end_s": 392.36,
     "predicted": "wide",
-    "conf": 0.9979,
+    "conf": 0.9966,
     "verified_label": "wide",
     "scorecard_label": "wide",
     "size_mb": 3.5
@@ -19,34 +19,34 @@
     "end_s": 31.03,
     "run_starts_at_s": 6080.0,
     "predicted": "leg_bye",
-    "conf": 0.9525,
+    "conf": 0.956,
     "verified_label": null,
     "scorecard_label": "leg_bye",
-    "size_mb": 2.9
+    "size_mb": 2.8
   },
   "demo_four": {
-    "match": "engw_nzw_t20i",
+    "match": "nz_sl_t20i3_2023",
     "split": "test",
-    "delivery_id": 235,
-    "start_s": 7837.9,
-    "end_s": 7855.91,
+    "delivery_id": 86,
+    "start_s": 3312.12,
+    "end_s": 3330.12,
     "predicted": "boundary_four",
-    "conf": 0.9923,
+    "conf": 0.9871,
     "verified_label": "boundary_four",
     "scorecard_label": "boundary_four",
-    "size_mb": 4.0
+    "size_mb": 4.6
   },
   "demo_six": {
-    "match": "mlc26_wf_miny",
+    "match": "eng_pak_t20i",
     "split": "test",
-    "delivery_id": 132,
-    "start_s": 6052.25,
-    "end_s": 6070.25,
+    "delivery_id": 134,
+    "start_s": 5261.59,
+    "end_s": 5279.6,
     "predicted": "boundary_six",
-    "conf": 0.9927,
+    "conf": 0.9896,
     "verified_label": "boundary_six",
-    "scorecard_label": null,
-    "size_mb": 5.8
+    "scorecard_label": "boundary_six",
+    "size_mb": 7.1
   },
   "demo_full_over": {
     "match": "eng_pak_t20i",
@@ -57,32 +57,32 @@
       [
         153,
         "boundary_four",
-        0.8153
+        0.8637
       ],
       [
         154,
         "normal",
-        0.9166
+        0.9801
       ],
       [
         155,
         "normal",
-        0.9495
+        0.9862
       ],
       [
         156,
-        "normal",
-        0.8772
+        "leg_bye",
+        0.537
       ],
       [
         157,
         "boundary_four",
-        0.6596
+        0.697
       ],
       [
         158,
         "boundary_four",
-        0.9202
+        0.8716
       ]
     ],
     "size_mb": 21.5

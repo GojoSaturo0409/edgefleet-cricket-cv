@@ -28,6 +28,7 @@ Measured on 6 test matches that were never used for training or for choosing mod
 | component | metric | value |
 |---|---|---|
 | delivery outcome, 5 classes (406 deliveries) | macro-F1 / accuracy / ECE | 0.790 / 0.899 / 0.041 |
+| the same, from the full pipeline's own output (same call on 403 of 406) | macro-F1 / accuracy / ECE | 0.777 / 0.902 / 0.038 |
 | delivery outcome, 3 classes (wide / leg bye / boundary) + normal | macro-F1 / accuracy | 0.764 / 0.906 |
 | delivery detection, 5 full matches | recall | 164 of 168 (0.976) |
 | delivery detection, fast-cut highlights video | recall | 44 of 86 |
@@ -46,7 +47,7 @@ Measured on 6 test matches that were never used for training or for choosing mod
 
 **Limitations**
 
-* **Leg byes are only partly solved**: 3 of 8 found on the test matches, with 6 false alarms, and 18 of 71 on the larger validation set. Often nothing on screen shows what it was.
+* **Leg byes are only partly solved**: 3 of 8 found on the test matches, with 6 false alarms (2 and 4 in the full pipeline's output), and 18 of 71 on the larger validation set. Often nothing on screen shows what it was.
 * **The test set is small**: the 95% interval of the macro-F1 is 0.72 to 0.85. It also holds more events than a real match, so full-match accuracy would differ.
 * **Fast-cut highlights lose about half their deliveries**, and an unfamiliar league scored lower on validation (0.72 against 0.85).
 * **The umpire-signal stream adds almost nothing** to the video model (0.716 against 0.714).
@@ -57,15 +58,15 @@ those that did not work.
 
 ## Demo videos
 
-All from matches no model was trained on: the six test matches, and for the leg bye the separate leg-bye test. These are balls the pipeline got right, so they show the output, not the typical accuracy.
+All from matches no model was trained on: the six test matches, and for the leg bye the separate leg-bye test. The single-ball clips are balls the pipeline got right, so they show the output, not the typical accuracy.
 
 | video | what it shows | confidence |
 |---|---|---|
 | [demo_wide.mp4](samples/videos/demo_wide.mp4) | wide, with the umpire's signal | 1.00 |
-| [demo_legbye.mp4](samples/videos/demo_legbye.mp4) | leg bye, with the umpire tapping his raised knee; the model finds few of these | 0.95 |
-| [demo_four.mp4](samples/videos/demo_four.mp4) | four, with the umpire's signal | 0.99 |
-| [demo_six.mp4](samples/videos/demo_six.mp4) | six, with the umpire's signal | 0.99 |
-| [demo_full_over.mp4](samples/videos/demo_full_over.mp4) | five balls in a row, all called correctly (three fours, two dot balls), plus a replay wrongly counted as a ball | |
+| [demo_legbye.mp4](samples/videos/demo_legbye.mp4) | leg bye, with the umpire tapping his raised knee | 0.96 |
+| [demo_four.mp4](samples/videos/demo_four.mp4) | four; the ball runs to the rope | 0.99 |
+| [demo_six.mp4](samples/videos/demo_six.mp4) | six into the crowd | 0.99 |
+| [demo_full_over.mp4](samples/videos/demo_full_over.mp4) | five balls in a row: three fours and a dot ball called correctly, one dot ball wrongly called a leg bye (0.54), plus a replay wrongly counted as a ball | |
 
 Sample JSON and CSV output for the four single-ball clips is in [samples/annotations](samples/annotations).
 [Ten failure cases](eval/failure_cases/README.md) show where it goes wrong.
@@ -79,7 +80,7 @@ python scripts/infer.py --video in.mp4 --out out/      # -> out/{output.mp4, fra
 python scripts/infer.py --video in.mp4 --out out/ --start 600 --duration 120   # a segment only
 ```
 
-* Needs a CUDA 12 GPU; add `device=cpu` to run without one, much more slowly. On an RTX 2080 Ti it ran at 0.8 to 1.6
+* Needs a CUDA 12 GPU; add `device=cpu` to run without one, much more slowly. On an RTX 2080 Ti it ran at 0.4 to 1.6
   times real-time speed on the six test videos, so a 3-hour match takes about 2 to 4 hours.
 * If our weights are missing, the run stops and says so. The pose and DINOv2 models download themselves on first use.
 * Any key in `configs/infer.yaml` can be overridden on the command line, e.g. `render.enabled=false`.

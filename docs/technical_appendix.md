@@ -2,6 +2,8 @@
 
 This is the long version behind the [technical report](technical_report.md): how every label was made, every experiment including the ones that did not work, and how each choice was reached.
 
+> Run times in §5.5 leave out the outcome step; the report has the complete table. The pipeline's own output scores 0.777 on test against 0.790 from saved clips (report §5.2).
+
 ## 1. Problem and summary of results
 
 ### 1.1 Problem
