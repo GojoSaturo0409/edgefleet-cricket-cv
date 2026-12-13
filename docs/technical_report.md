@@ -41,10 +41,10 @@ under-represented relative to a real match (§3.3, §8).
 | Delivery outcome, 5 classes (normal / wide / leg bye / four / six) | macro-F1 · accuracy · ECE | TBD · TBD · TBD |
 | Delivery outcome, brief's 3 classes (wide / leg bye / boundary) + normal | macro-F1 | TBD |
 | Delivery segmentation | recall · precision · duplicate rate | TBD · TBD · TBD |
-| Role detector (YOLO11m fine-tuned) | mAP@50 · mAP@50-95 | TBD · TBD |
-| Role refinement (detector → + geometry → + temporal vote) | macro-F1 over roles | TBD → TBD → TBD |
-| Tracking (BoT-SORT + ReID) | IDF1 · MOTA · ID switches | TBD · TBD · TBD |
-| Runtime | frames analysed per second, GPU (RTX 2080 Ti) / CPU | TBD / TBD |
+| Role detector (YOLO11m fine-tuned) | mAP@50 · mAP@50-95 | 0.842 · 0.761 |
+| Roles (detector alone → + temporal vote, as shipped) | macro-F1 over the 4 named roles | 0.841 → 0.855 |
+| Tracking (BoT-SORT + ReID) | IDF1 · MOTA · ID switches | 0.641 · 0.680 · 30 |
+| Runtime on one RTX 2080 Ti, all three passes | speed relative to real time, range over 5 test videos | 0.70× – 1.36× |
 
 ## 2. System architecture
 
@@ -397,9 +397,9 @@ delivery-segmentation recall and precision on test matches (§5.1).
 
 | setting | value |
 |---|---|
-| image size | 1280 px (players are small in the FPV view) |
+| image size | 960 px (chosen in the sweep below) |
 | epochs | 60 (early-stopping patience 25) |
-| batch | 6 (fits an 11 GB RTX 2080 Ti with mixed precision) |
+| batch | 10 (fits an 11 GB RTX 2080 Ti at 960 px with mixed precision) |
 | optimiser | AdamW, initial learning rate 1e-3, cosine schedule |
 | augmentation | mosaic (off for the last 10 epochs), scale 0.5, HSV jitter, left-right flips (both left- and right-handed batters occur) |
 | vertical flips | **none**, because the field geometry matters |
@@ -547,10 +547,15 @@ trained.
 
 | metric | value |
 |---|---|
-| recall: share of marked releases that fall inside a predicted window's FPV part (±1 s) | TBD |
-| precision within marked spans | TBD |
-| duplicate rate | TBD |
-| precision from review verdicts (1 − share of windows marked *not a delivery*) | TBD |
+| recall, five full matches: marked releases inside a predicted window's FPV part (±1 s) | 44 of 46 (0.957) |
+| recall, highlights video | 44 of 86 (0.512) |
+| precision within marked spans, all six | 88 of 107 (0.822) |
+| duplicate windows | 0 |
+| precision from review verdicts (1 − share of windows marked *not a delivery*) | 462 of 523 (0.883) |
+
+- **False alarms come from replays.** 13 of the 19 are in `mlc26_wf_miny`, whose marked span fell in the innings break. The broadcast
+  was replaying the first innings from the bowler's end, and our 8 s rule only catches replays of the ball just bowled.
+- **The full-match recall rests on few balls**, because two of the five spans fell mostly in a break (1 and 3 live balls).
 
 The spec's "IoU ≥ 0.5 with the ground-truth window" criterion needs ground-truth window *ends*. These are
 ill-defined, because how long the follow-up runs is a broadcast choice. We use the stricter *release inside the
@@ -609,16 +614,29 @@ Two causes are visible in the data:
 
 ### 5.3 Detection and roles
 
-**Detector:** per-role AP@50 and AP@50-95 → TBD (`eval/detection_metrics.json`).
+**Detector** (300 test images, `eval/detection_metrics.json`, curves in `eval/detector_pr_curve.png`):
+
+| | striker | non-striker | umpire | wicketkeeper | other | all |
+|---|---|---|---|---|---|---|
+| AP@50 | 0.897 | 0.923 | 0.801 | 0.876 | 0.713 | **0.842** |
+| AP@50-95 | 0.818 | 0.836 | 0.757 | 0.780 | 0.613 | **0.761** |
 
 **Role ablation** (`eval/role_ablation.csv`). Predicted and ground-truth boxes are matched with the Hungarian
 algorithm at IoU ≥ 0.5; a match counts as correct only if the roles agree.
 
 | mode | striker | non-striker | umpire | wicketkeeper | other | macro-F1 (4 roles) | macro-F1 (5) |
 |---|---|---|---|---|---|---|---|
-| detector only | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| + geometry | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
-| + temporal vote | TBD | TBD | TBD | TBD | TBD | TBD | TBD |
+| ours: detector only | 0.872 | 0.882 | 0.795 | 0.812 | 0.715 | 0.841 | 0.815 |
+| ours: detector + pitch geometry | 0.714 | 0.842 | 0.671 | 0.602 | 0.662 | 0.707 | 0.698 |
+| ours: detector + geometry + temporal vote | 0.830 | 0.840 | 0.720 | 0.697 | 0.681 | 0.772 | 0.754 |
+| **ours: detector + temporal vote (shipped)** | 0.877 | 0.876 | 0.807 | 0.860 | 0.725 | 0.855 | 0.829 |
+| stock YOLO11m: detector only | 0.287 | 0.000 | 0.000 | 0.000 | 0.000 | 0.072 | 0.058 |
+| stock YOLO11m + pitch geometry | 0.439 | 0.604 | 0.347 | 0.379 | 0.450 | 0.442 | 0.444 |
+
+- **The temporal vote helps and the pitch geometry hurts.** Geometry was turned off on validation, before this test run; the
+  test result agrees. The hand-written rule was better than nothing when the detector knew no roles, but is now weaker than the
+  trained detector it would overrule.
+- **Umpire recall is the weakest named role** for the detector alone (0.68, at precision 0.95).
 
 ### 5.4 Tracking
 
@@ -641,7 +659,17 @@ These clips were not used to choose the detector or the tracker settings. The de
 
 ### 5.5 Runtime
 
-TBD: per-pass time and frames per second on an RTX 2080 Ti, plus a CPU-only note.
+One RTX 2080 Ti, per-pass speed in frames per second (`eval/runtime.json`). Pass 2 runs only inside delivery windows.
+
+| video | length (min) | pass 1, segmentation | pass 2, people and pose | pass 3, render and export | total (min) | × real time |
+|---|---|---|---|---|---|---|
+| `bbl15_heat_scorchers` | 10 | 474 | 18.0 | 114 | 11 | 0.88 |
+| `eng_pak_t20i` | 188 | 669 | 15.3 | 123 | 147 | 1.28 |
+| `engw_nzw_t20i` | 162 | 636 | 15.4 | 108 | 156 | 1.03 |
+| `nz_sl_t20i3_2023` | 224 | 653 | 15.1 | 114 | 320 | 0.70 |
+| `wi_pak_t20i_2025` | 204 | 621 | 14.8 | 124 | 150 | 1.36 |
+
+Pass 2 is the bottleneck. These runs shared their node with training jobs, so they are not best-case timings. We did not time a CPU-only run.
 
 ## 6. Qualitative results and failure analysis
 
@@ -718,13 +746,13 @@ Failure cases to check, and to describe where they occur:
 
 | change | why | before → after |
 |---|---|---|
-| Colour-rule view classifier → DINOv2 linear probe | the rules missed most FPV shots | TBD → TBD |
-| Shot labelled FPV from its first 2 s, not the majority of the shot | the camera often zooms on the batter after release | TBD → TBD |
-| New shot inserted at a sustained FPV run inside another shot | dissolves and missed cuts hid deliveries | TBD → TBD |
+| Colour-rule view classifier → DINOv2 linear probe | the rules missed most FPV shots | not measured separately |
+| Shot labelled FPV from its first 2 s, not the majority of the shot | the camera often zooms on the batter after release | not measured separately |
+| New shot inserted at a sustained FPV run inside another shot | dissolves and missed cuts hid deliveries | not measured separately |
 | FPV part of a window capped at 8 s | a missed cut made a 91 s "FPV shot" during a rain break | — |
-| Adaptive cut threshold (×3 neighbourhood median) | slow pans caused false cuts | TBD → TBD |
-| Wave detection suppresses the no-ball score | a waved arm (four) looks like a static arm (no-ball) in single frames | TBD → TBD |
-| Pitch and grass thresholds relative to each frame's grass colour | fixed thresholds failed on sunlit or dry outfields | TBD → TBD |
+| Adaptive cut threshold (×3 neighbourhood median) | slow pans caused false cuts | not measured separately |
+| Wave detection suppresses the no-ball score | a waved arm (four) looks like a static arm (no-ball) in single frames | not measured separately |
+| Pitch and grass thresholds relative to each frame's grass colour | fixed thresholds failed on sunlit or dry outfields | not measured separately |
 | Cricsheet IDs corrected; global text alignment instead of greedy state matching | 3 videos were aligned to the wrong match, and one misread could derail the rest of a match | Cricsheet-labelled train windows 1,692 → 2,956; leg byes 20 → 41; agreement with reviewers 91% (258/284) → 94% (324/345) |
 | Labels from score-bug changes alone dropped | reviewers agreed with 20 of 62 | — |
 | Umpire-signal loss: zero weight for classes with no training windows | the absent *out* and *no-ball* classes had the largest weights and, through label smoothing, dominated the loss | val gesture macro-F1 0.08 → 0.48 (best seed; same training labels, though the val labels also gained human checks in between) |
