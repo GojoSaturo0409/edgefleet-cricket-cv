@@ -32,7 +32,7 @@ if [[ $TAG == final ]]; then
   mkdir -p eval; cp "$M/selection.json" eval/model_selection.json
 fi
 # Second look for leg byes: round and threshold chosen on val (scripts/select_legbye.py); rounds with < 3 finished seeds are skipped
-python scripts/select_legbye.py --runs "$RUNS" --labels "$DATA/labels/windows_all.csv" --candidates ${LB_ROUNDS:-r2 r2x r3x} \
+python scripts/select_legbye.py --runs "$RUNS" --labels "$DATA/labels/windows_all.csv" --candidates ${LB_ROUNDS:-r2 r2x r3x r4x} \
   --out "$M/leg_bye_$TAG" --report "$RUNS/leg_bye_selection_$TAG.json"
 U=(); [[ -f "$RUNS/video/unmasked/seed0/pred_test.csv" ]] && U=(--video-unmasked "$RUNS/video/unmasked/seed0")
 python scripts/eval_activity.py --video "${VS[@]/#/$RUNS/video/main/}" --pose "${PS[@]/#/$RUNS/pose/main/}" \

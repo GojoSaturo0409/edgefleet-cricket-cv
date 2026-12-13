@@ -3,7 +3,7 @@
 
 A window ends at the next bowler's-end shot even if that shot is too close (< 8 s) to start a new window, so some clips stop
 before the runs or the signal. Unchanged clips are hard-linked from clip_cache into clip_cache_x.
---thin-normals keeps 35% of the normal balls of the added (r2_) matches: training draws the classes equally often anyway.
+--thin-normals keeps 35% of the normal balls of the added (r2_, r4_) matches: training draws the classes equally often anyway.
 
 python scripts/extend_clips.py --data $DATA --labels windows_r2.csv --out windows_r2x.csv
 """
@@ -26,10 +26,11 @@ def main() -> None:
     ap.add_argument("--labels", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--thin-normals", action="store_true")
+    ap.add_argument("--only", default="", help="keep only matches whose id starts with this")
     a = ap.parse_args()
-    W = list(csv.DictReader(open(a.data / "labels" / a.labels)))
+    W = [r for r in csv.DictReader(open(a.data / "labels" / a.labels)) if r["match_id"].startswith(a.only)]
     if a.thin_normals:
-        W = [r for r in W if not (r["match_id"].startswith("r2_") and r["label"] == "normal"
+        W = [r for r in W if not (r["match_id"].startswith(("r2_", "r4_")) and r["label"] == "normal"
                                   and zlib.crc32(f"{r['match_id']}:{r['delivery_id']}".encode()) % 100 >= 35)]
     nxt = {}
     for m in {r["match_id"] for r in W}:
@@ -53,7 +54,7 @@ def main() -> None:
         wr.writerows(W)
     keep, linked = {(r["match_id"], int(r["delivery_id"])) for r in W} - changed, 0
     (a.data / "clip_cache_x").mkdir(exist_ok=True)
-    for f in os.scandir(a.data / "clip_cache"):
+    for f in os.scandir(a.data / "clip_cache") if (a.data / "clip_cache").exists() else ():
         if f.name.endswith(".npy") and ".tmp" not in f.name:
             m, d, _ = f.name[:-4].rsplit("_", 2)
             t = a.data / "clip_cache_x" / f.name
