@@ -3,8 +3,9 @@
 > **Research / assessment use only. Raw broadcast footage is not redistributed.** The repo stores only URLs,
 > timestamps, our labels and derived annotations. Videos are fetched by `scripts/download_videos.py`.
 
-**In short:** training labels are automatic, validation and test labels were reviewed by a person, and an AI assistant
-helped with much of the test annotation. Section 4 says exactly where.
+**In short:** training labels are automatic, validation and test labels were reviewed by a person, and most test
+labels were first suggested by a general vision-language model ("the annotation model" below; it is not part of the pipeline).
+Section 4 says exactly where.
 
 ## 1. Our footage (`data/sources.csv`)
 
@@ -55,12 +56,12 @@ helped with much of the test annotation. Section 4 says exactly where.
 |---|---|---|---|
 | delivery outcome | train | score-bug text aligned to Cricsheet | nobody |
 | delivery outcome | val | same | a person, for 399 clips; the rest keep the Cricsheet label |
-| delivery outcome | **test** | Cricsheet alignment; AI suggestions for 462 of 523 clips | a person, with the suggestion visible |
-| person boxes and roles | train, val | COCO YOLO11x boxes; roles from a classifier fitted on AI-marked images | nobody |
-| person boxes and roles | **test** | COCO YOLO11x boxes; AI pre-corrected 230 of 300 images | a person |
-| track IDs | **test** | YOLO11x + ByteTrack; corrections proposed by AI | a person |
-| delivery release times | **test** | AI listed where live deliveries were, from still frames | a person pressed the key for every release |
-| camera view | train, val | clusters of DINOv2 features named by AI | nobody |
+| delivery outcome | **test** | Cricsheet alignment; model suggestions for 462 of 523 clips | a person, with the suggestion visible |
+| person boxes and roles | train, val | COCO YOLO11x boxes; roles from a classifier fitted on model-marked images | nobody |
+| person boxes and roles | **test** | COCO YOLO11x boxes; model pre-corrected 230 of 300 images | a person |
+| track IDs | **test** | YOLO11x + ByteTrack; corrections proposed by the annotation model | a person |
+| delivery release times | **test** | the annotation model listed where live deliveries were, from still frames | a person pressed the key for every release |
+| camera view | train, val | clusters of DINOv2 features named by the annotation model | nobody |
 
 ### Delivery outcomes
 
@@ -73,8 +74,8 @@ helped with much of the test annotation. Section 4 says exactly where.
 
 **How the 523 test clips were reviewed**
 
-* Clips 1 to 61: labelled by the reviewer, who asked the AI assistant about the ones they were stuck on.
-* The other 462: the assistant suggested a label from the Cricsheet record and still frames, and flagged 38 as uncertain.
+* Clips 1 to 61: labelled by the reviewer, who asked the annotation model about the ones they were stuck on.
+* The other 462: the model suggested a label from the Cricsheet record and still frames, and flagged 38 as uncertain.
   The reviewer confirmed or changed each one and **kept 459**.
 * From the saved files, two passes over these clips took at most about an hour for 83 minutes of video, so clips were
   skimmed or sped up rather than all watched in full.
@@ -88,15 +89,15 @@ helped with much of the test annotation. Section 4 says exactly where.
 
 ### Roles, tracks and release times
 
-* **Train and val roles.** An AI assistant marked the people in 252 train and 60 val images from contact sheets
-  (`labels/role_boxes_ai.csv`). A classifier fitted on the train marks then labelled all 1,890 train and 450 val images.
-* **Test roles (300 images, 1,351 boxes).** The assistant made 502 role changes and deleted 57 boxes. The reviewer went
+* **Train and val roles.** The annotation model marked the people in 252 train and 60 val images from contact sheets
+  (`labels/role_boxes_model.csv`). A classifier fitted on the train marks then labelled all 1,890 train and 450 val images.
+* **Test roles (300 images, 1,351 boxes).** The annotation model made 502 role changes and deleted 57 boxes. The reviewer went
   through every image, drew missing people and changed 61 images. Half the images took under 2 s, and people in the
   crowd were handled inconsistently.
 * **Tracks (3 clips, 440 frames, 972 boxes, 27 people).** Every 3rd frame was corrected. `engw_nzw_t20i` was saved exactly as
   proposed. IDs continue across camera cuts here, while our tracker restarts them at each cut.
 * **Release times (132).** Very uneven: 86 come from the highlights video and only 1 and 3 from `mlc26_wf_miny` and
-  `nz_sl_t20i3_2023`, so read the detection scores per match. A delivery missed by the AI scan could also be missing here.
+  `nz_sl_t20i3_2023`, so read the detection scores per match. A delivery missed by the model's scan could also be missing here.
 
 **The score bug is used only for labelling.** It is blacked out in the outcome models' input.
 
@@ -132,4 +133,4 @@ Camera views: `labels/views.csv` holds 7,639 frames from the 26 round-1 train an
 | `labels/role_corrections/` | reviewed test boxes and roles |
 | `labels/gt_tracks/`, `labels/tracks_raw/` | track ground truth as used, and as saved by the tool |
 | `labels/gt_deliveries/` | marked release times, one file per test match |
-| `labels/role_boxes_ai.csv`, `labels/views.csv` | AI-made marks for roles and camera views |
+| `labels/role_boxes_model.csv`, `labels/views.csv` | model-made marks for roles and camera views |

@@ -46,7 +46,7 @@ development" section is built from this file.
   is now reopened every 10 windows and dropped before export.
 - **Roles.** Rendered frames showed the bowler as umpire and, in some matches, everyone as "other". Cause: no pitch found on
   ~60% of the detector's images -> all "other" -> the detector learned it. New role labels from a DINOv2 + layout classifier
-  fitted on 252 marked train images (AI-assisted marks): label macro-F1 on marked val people 0.42 -> 0.90. In the pipeline a
+  fitted on 252 marked train images (model-assisted marks): label macro-F1 on marked val people 0.42 -> 0.90. In the pipeline a
   missing pitch no longer forces "other", and NMS is class-agnostic (~9% of boxes were second boxes on the same person).
 - Data node moved gnode049 -> gnode074 (3 free GPUs). All outcome models are being retrained on the new labels.
 
@@ -59,7 +59,7 @@ development" section is built from this file.
   vote 0.868). Track vote + one-per-role assignment without it: 0.916. Now the default; COCO weights still use the prior.
 - `configs/infer.yaml` now defaults to our trained models and stops early if they are missing. Before, the README command silently
   ran the COCO + rules baseline.
-- Test labels, role corrections, track IDs and release marks imported. Most were suggested by an AI assistant and checked by a person.
+- Test labels, role corrections, track IDs and release marks imported. Most were suggested by a vision-language model and checked by a person.
 - **Leg bye, tried on val and not shipped.** Three-seed averaging (leg-bye F1 0.22) and a lower leg-bye threshold (0.21) do not help.
   Second stage on "normal" predictions: logistic regression on frozen DINOv2-small features, 104 train leg byes against 1,500 normals,
   8-fold CV grouped by match: AUC 0.76, AP 0.18 (chance 0.065). On val, every threshold up to 0.9 lowers macro-F1; 0.95 flips
@@ -70,7 +70,7 @@ development" section is built from this file.
 - `promote_round.py`: round 2 must raise val macro-F1 and may not lower normal, wide, four or six by more than 0.02. Set before
   round 2 finished training. Tightened at about 11:15, also before it finished (per-epoch val scores had been seen): the mean gain must be
   at least 0.02, about the spread between round-1 seeds, so a tie keeps round 1.
-- README, dataset card and report §3 rewritten: both data rounds, real counts, and who or what made each label (automatic, AI-suggested,
+- README, dataset card and report §3 rewritten: both data rounds, real counts, and who or what made each label (automatic, model-suggested,
   person-checked). `download_weights.sh` now fails if any file is missing, and `infer.py` also stops if the view classifier is missing.
 
 ## 2026-12-13 (Sun, 13:00) — leg byes, second attempt

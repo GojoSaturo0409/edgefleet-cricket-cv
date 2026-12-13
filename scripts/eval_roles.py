@@ -87,7 +87,7 @@ def main() -> None:
     ap.add_argument("--split", default="test")
     ap.add_argument("--context", type=int, default=150, help="max frames of track history on each side")
     ap.add_argument("--marked", action="store_true", help="development: score on the marked val people in "
-                    "data/labels/role_boxes_ai.csv instead of verified test images (writes role_ablation_val.csv)")
+                    "data/labels/role_boxes_model.csv instead of verified test images (writes role_ablation_val.csv)")
     ap.add_argument("--dump", type=Path, help="pickle the per-frame detections of every scored shot")
     ap.add_argument("overrides", nargs="*")
     a = ap.parse_args()
@@ -102,7 +102,7 @@ def main() -> None:
     marks = defaultdict(dict)
     if a.marked:
         a.split = "val"
-        for r in csv.DictReader(open(ROOT / "data/labels/role_boxes_ai.csv")):
+        for r in csv.DictReader(open(ROOT / "data/labels/role_boxes_model.csv")):
             if r["split"] == "val":
                 marks[r["image"]][int(r["box"])] = ROLES.index(r["role"]) if r["role"] in ROLES else -1
         verified = set(marks)

@@ -3,7 +3,7 @@
 
 The first labels came from pitch geometry alone. On 60% of the images no pitch was found and every person became
 "other"; elsewhere the bowler often became "umpire". Here a small classifier is fitted on hand-marked people
-(data/labels/role_boxes_ai.csv: marked by an AI assistant from contact sheets, 'unsure' where a role cannot be told):
+(data/labels/role_boxes_model.csv: marked by a vision-language model from contact sheets, 'unsure' where a role cannot be told):
 DINOv2 features of the person crop + where the person stands relative to the others -> logistic regression.
 It is scored leave-one-match-out on train and on the marked val images, then relabels all train and val images, with one
 striker, one non-striker, one wicketkeeper and at most two umpires per image. Hand marks override it on their images.
@@ -61,7 +61,7 @@ def main() -> None:
     if not old.exists():
         shutil.copytree(P / "labels", old)
     hand = defaultdict(dict)
-    for r in csv.DictReader(open(ROOT / "data/labels/role_boxes_ai.csv")):
+    for r in csv.DictReader(open(ROOT / "data/labels/role_boxes_model.csv")):
         hand[r["image"]][int(r["box"])] = r["role"]
     cache = P / "role_feats.npz"
     if cache.exists():

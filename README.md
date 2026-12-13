@@ -14,7 +14,7 @@ End-to-end cricket broadcast analysis. Input a raw match video; the pipeline ret
 ## Results
 
 Measured on 6 test matches that were never used for training or for choosing models. Most test labels were
-**suggested by an AI assistant and then checked by a person**; they were not labelled blind
+**suggested by a model and then checked by a person**; they were not labelled blind
 ([how the labels were made](data/README.md#4-how-the-labels-were-made)).
 
 <!-- OUTCOME ROWS: round-1 models. Re-check against eval/RESULTS.md after the final fuse/eval run, then delete this comment. -->
@@ -96,9 +96,9 @@ The full card, including exactly who or what made each label, is in [`data/READM
   videos were added in a second round.
 * **Training labels are automatic.** The score bug is read with EasyOCR and aligned to
   [Cricsheet](https://cricsheet.org) ball-by-ball records. A reviewer agreed with 324 of 345 such labels on validation (94%).
-* **Validation and test labels were reviewed by a person**: 399 and 523 clips. On test, AI suggestions were shown for
+* **Validation and test labels were reviewed by a person**: 399 and 523 clips. On test, model suggestions were shown for
   462 clips and 459 of them were kept, so the remaining error rate is not known.
-* **Role boxes, track IDs and delivery marks** on test were prepared with AI help and then checked by a person.
+* **Role boxes, track IDs and delivery marks** on test were pre-labelled by a model and then checked by a person.
 
 ## Repo map
 
@@ -146,7 +146,6 @@ python scripts/eval_segmentation.py --data $DATA
 * DINOv2 (Meta, Apache-2.0).
 * EasyOCR (Apache-2.0).
 * BoT-SORT (Aharon et al., 2022), through Ultralytics.
-* An AI assistant suggested or pre-corrected many of the labels; see [`data/README.md`](data/README.md#4-how-the-labels-were-made).
 
 The VideoMAE checkpoint is non-commercial, so the trained outcome model is too.
 

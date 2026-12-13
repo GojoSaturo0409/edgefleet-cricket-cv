@@ -3,7 +3,7 @@
 
 views.csv was made by clustering DINOv2 features of 7,800 frames (300 per train/val match), naming each cluster from
 contact sheets, then labelling frames near the decision boundary one by one (label_source = cluster | frame). The
-labelling was done by an AI assistant, not a human annotator. Test matches are not used.
+labelling was done by a vision-language model, not a human annotator. Test matches are not used.
 View `fpv` = wide bowler's-end view; `replay` = tight zoom on the batter from the same end.
 
 python scripts/fit_view_probe.py --features $DATA/view_embed.npz --out $WEIGHTS/view_probe.pt
@@ -56,7 +56,7 @@ def main() -> None:
                 "views": VIEWS, "backbone": "facebook/dinov2-small", "C": C}, a.out)
     (ROOT / "eval").mkdir(exist_ok=True)
     (ROOT / "eval/view_probe_metrics.json").write_text(json.dumps(
-        {"C": C, "val_macro_f1": f, "labels": "AI-assisted cluster labels, not human", "n_train": int(tr.sum()),
+        {"C": C, "val_macro_f1": f, "labels": "model-assisted cluster labels, not human", "n_train": int(tr.sum()),
          "n_val": int(va.sum()), "report": rep}, indent=2))
 
 

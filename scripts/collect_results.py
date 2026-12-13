@@ -47,7 +47,7 @@ def main() -> None:
     else:
         pending.append("delivery detection")
     if m := js("detection_metrics.json"):
-        L += [f"**Role detector** ({m['images']} person-reviewed images, AI pre-corrected): mAP@50 {m['map50']:.3f}, "
+        L += [f"**Role detector** ({m['images']} person-reviewed images, model pre-corrected): mAP@50 {m['map50']:.3f}, "
               f"mAP@50-95 {m['map50_95']:.3f}", ""]
     else:
         pending.append("role detector")

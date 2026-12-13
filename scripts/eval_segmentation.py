@@ -2,7 +2,7 @@
 """Delivery-window segmentation metrics on TEST matches -> eval/segmentation_metrics.json.
 
 Predicted windows: $DATA/seg/<match>.json (pass 1 of the pipeline, cached by autolabel_events.py).
-Ground truth (two complementary sources, both person-checked with AI assistance, see report 3.3-3.4):
+Ground truth (two complementary sources, both person-checked with model assistance, see report 3.3-3.4):
   * GT release marks  data/labels/gt_deliveries/<match>.csv  (time_s of every delivery's release inside an
     annotated span [span_start_s, span_end_s], made with tools/annotation/make_delivery_marker.py). A GT delivery
     is detected iff some predicted window's FPV part contains its release time (+-tol); each window can match one

@@ -37,7 +37,7 @@ def main() -> None:
                             project=str(root / "eval"), name="detector", exist_ok=True)
     per = {ROLES[int(c)]: {"ap50": float(m.box.ap50[i]), "ap50_95": float(m.box.ap[i])}
            for i, c in enumerate(m.box.ap_class_index)}
-    out = {"images": len(imgs), "labels": "AI pre-corrected, then person-reviewed", "map50": float(m.box.map50),
+    out = {"images": len(imgs), "labels": "model pre-corrected, then person-reviewed", "map50": float(m.box.map50),
            "map50_95": float(m.box.map), "per_role": per}
     (ROOT / "eval").mkdir(exist_ok=True)
     (ROOT / "eval/detection_metrics.json").write_text(json.dumps(out, indent=2))

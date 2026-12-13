@@ -1,7 +1,7 @@
 {
   "model": "C1+C2 video x pose^0.1",
   "split": "test",
-  "test_labels": "person-checked, AI suggestions shown",
+  "test_labels": "person-checked, model suggestions shown",
   "n": 406,
   "accuracy": 0.8842364532019704,
   "macro_f1": 0.7433459727131688,

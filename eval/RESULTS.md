@@ -1,6 +1,6 @@
 # Results on the test matches
 
-**Delivery outcome** (C1+C2 video x pose^0.1, 406 deliveries, labels: person-checked, AI suggestions shown)
+**Delivery outcome** (C1+C2 video x pose^0.1, 406 deliveries, labels: person-checked, model suggestions shown)
 
 - 5 classes: macro-F1 0.743, accuracy 0.884, ECE 0.046
 - 3 classes + normal: macro-F1 0.717, accuracy 0.897
@@ -28,7 +28,7 @@
 
 **Delivery detection**: recall 0.667, precision 0.822 on 132 person-marked deliveries; 0.883 of 523 reviewed windows were real deliveries
 
-**Role detector** (300 person-reviewed images, AI pre-corrected): mAP@50 0.842, mAP@50-95 0.761
+**Role detector** (300 person-reviewed images, model pre-corrected): mAP@50 0.842, mAP@50-95 0.761
 
 **Tracking, coco detector**: MOTA 0.790, MOTP_iou 0.877, IDSW 19, FP 93, FN 92, TP 880, GT 972, IDF1 0.688, IDP 0.688, IDR 0.688, IDTP 669
 **Tracking, finetuned detector**: MOTA 0.680, MOTP_iou 0.854, IDSW 30, FP 198, FN 83, TP 889, GT 972, IDF1 0.641, IDP 0.607, IDR 0.679, IDTP 660
