@@ -20,7 +20,7 @@ v = [r | {"split": "val"} for r in a if r["split"] == "val2" and r["label"] and 
 for name, rows in (("val2_12.csv", v), ("val2_changed.csv", [r for r in v if e[r["match_id"], r["delivery_id"]] != r["end_frame"]])):
     w = csv.DictWriter(open(L / name, "w", newline=""), list(a[0])); w.writeheader(); w.writerows(rows); print(name, len(rows))
 P
-n=12; for i in $(seq 0 $((n-1))); do CUDA_VISIBLE_DEVICES=$((i % 2)) python scripts/extract_pose_sequences.py --labels $D/labels/val2_12.csv --data $D --shard $i/$n 2>&1 | grep --line-buffered -v h264 & done
+n=12; for i in $(seq 0 $((n-1))); do CUDA_VISIBLE_DEVICES=$((i % ${GPUS:-2})) python scripts/extract_pose_sequences.py --labels $D/labels/val2_12.csv --data $D --shard $i/$n 2>&1 | grep --line-buffered -v h264 & done
 python scripts/train_video.py --labels $D/labels/val2_changed.csv --data $D --cache $D/clip_cache --out $J/_c cache_only=true workers=5
 for f in $D/clip_cache_x/cpl_*_m0.npy; do [[ -e $f ]] || break; t=$D/clip_cache/$(basename $f); [[ -e $t ]] || ln -s $f $t; done
 python scripts/pack_clips.py --labels $D/labels/val2_12.csv --src $D/clip_cache --out $D/pack12 --workers 5

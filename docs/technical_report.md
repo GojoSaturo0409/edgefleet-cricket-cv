@@ -6,24 +6,20 @@
 
 ### 1.1 Problem
 
-Given a raw cricket broadcast video, the system must:
+The task is to take a raw cricket broadcast and say two things about it: what happened on each ball, and who is who on the field.
 
-1. **Classify the outcome of every delivery** from a sequence of frames: *wide*, *leg bye* or *boundary* (four or
-   six), with a confidence score. We add a *normal* class for every other delivery, and split *boundary* into
-   *four* and *six*.
-2. **Detect every person on the field, assign a role and track them**: *striker*, *non-striker*, *umpire*,
-   *wicketkeeper* and *other* (fielders, bowler, staff). Each person gets a bounding box, a track ID that stays the
-   same across consecutive frames, and a confidence score.
-3. **Show both on the video**, and export per-frame and per-delivery annotation files.
+For each delivery the system has to decide between *wide*, *leg bye* and *boundary*, and give a confidence. Most balls are none of these, so we
+added a *normal* class, and we split *boundary* into *four* and *six*. For each frame it has to find the people, label them as *striker*,
+*non-striker*, *umpire*, *wicketkeeper* or *other*, and keep the same track ID on the same person from frame to frame. Both results are drawn
+on the video and written to annotation files.
 
-The brief asks for an integrated pipeline, not the output of one pretrained model. Our pipeline combines shot
-segmentation, a learned camera-view classifier, a fine-tuned person/role detector, a tracker, geometric role
-reasoning, an umpire-signal stream and a fine-tuned video model. It is trained and evaluated on our own labels,
-with training, validation and test data split by match.
+The brief rules out simply showing the output of a pretrained model, and for this problem that would not work anyway: a stock detector knows what a
+person is but not what a non-striker is. We fine-tuned a detector for the five roles and a video model for the outcomes, and built the parts
+around them that a broadcast needs: finding the shots, recognising the camera view, cutting the match into deliveries, tracking, and reading the
+umpire's signals. Everything was trained and tested on our own labels, with the data split by match.
 
-One command runs it: `python scripts/infer.py --video in.mp4 --out out/` writes `output.mp4` (overlays),
-`frames.jsonl` and `frames.csv` (one record per frame, one row per person), and `events.json` (one entry per
-delivery).
+One command runs it: `python scripts/infer.py --video in.mp4 --out out/`. It writes `output.mp4` with the overlays, `frames.jsonl` and
+`frames.csv` with every person in every frame, and `events.json` with one entry per delivery.
 
 ### 1.2 Headline results (test matches only)
 
@@ -125,21 +121,15 @@ JSON Schemas for the frame and event records are in `src/cricketcv/io/schemas/` 
 **Our footage.** 58 videos from official channels, 207.6 h in total, listed by URL in `data/sources.csv`. 32 were collected
 first (88.9 h). 26 more full matches, all for training (118.7 h), were added in a second round to find more wides and
 leg byes. `sources.csv` also lists 31 matches outside these sets: 15 collected for a further training round (`r4_*`) and 16 for
-a separate leg-bye test (`lb_*`). The first round has:
+a separate leg-bye test (`lb_*`).
 
-- **Channels:** New Zealand Cricket, ECB, Lord's, Windies Cricket, MLC Network, Betway SA20, Somerset and
-  Lancashire county cricket, The Big Bash and cricket.com.au.
-- **Kinds of video:** 25 full matches or innings, 1 every-ball package from a Test, and 6 highlights packages of
-  about 10–15 minutes.
-  - Full matches are needed for **wides and leg byes**, which highlights usually cut.
-  - Highlights are rich in fours and sixes.
-- **Formats:** T20 internationals, ODIs, one Test, and franchise or domestic T20 (MLC, SA20, BBL, Vitality Blast).
-- **Variety:**
-  - men's and women's cricket;
-  - several broadcasters (Sky UK, Sky NZ / Spark, CWI, Willow/MLC, SuperSport, Fox/Seven);
-  - day and day-night games, coloured kit and whites;
-  - one club stream with lower production values;
-  - one 2012 broadcast at lower resolution.
+The first round comes from New Zealand Cricket, the ECB, Lord's, Windies Cricket, MLC, Betway SA20, Somerset, Lancashire, The Big Bash and
+cricket.com.au. It has 25 full matches or innings, one every-ball package from a Test, and 6 highlights packages of 10 to 15 minutes. We needed both
+kinds: highlights are full of fours and sixes, but they usually cut the wides and leg byes, so those have to come from full matches.
+
+We also tried to avoid a set that all looks the same. It covers men's and women's cricket, T20 internationals, ODIs, a Test and franchise or
+domestic T20, day and day-night games, coloured kit and whites, and the graphics of several broadcasters (Sky UK, Sky NZ / Spark, CWI, Willow/MLC,
+SuperSport, Fox/Seven). One club stream and one 2012 broadcast bring in lower picture quality.
 
 The footage is used for research and assessment only, and is **not redistributed**. The repository holds only
 URLs, timestamps, our labels, derived annotations and short processed demo clips. Videos are fetched with
@@ -370,30 +360,22 @@ delivery-segmentation recall and precision on test matches (§5.1).
 
 ### 4.1 [A] Delivery segmentation
 
-**Shot cuts** (`segmentation/shots.py`).
+**Shot cuts** (`segmentation/shots.py`). We compare the HSV colour histograms (16×4×4 bins) of consecutive frames at 256×144, using the Bhattacharyya
+distance. A cut needs a distance above 0.45, and also at least three times the median of the 8 frames on either side. Without the second condition a
+slow pan across the crowd is enough to trigger a cut. Shots shorter than 8 frames are not allowed.
 
-- **Measure:** the Bhattacharyya distance between HSV histograms (16×4×4 bins) of consecutive 256×144 frames.
-- **Rule:** a cut needs a distance above 0.45 **and** at least 3× the median of its ±8-frame neighbourhood. The
-  second condition stops slow camera pans from triggering cuts.
-- **Minimum shot length:** 8 frames.
+**Camera views** (`segmentation/view_probe.py`). Each shot is then labelled `fpv` (the wide view from the bowler's end), `wide_field`, `closeup`,
+`replay` or `graphics`. The classifier is a logistic regression on frozen DINOv2-small features (class token plus mean patch token, 768 numbers),
+fitted on train matches with `scripts/fit_view_probe.py`. Frames that were labelled one at a time near the cluster boundaries count three times in the loss, and the
+regularisation strength was picked from 5 values by macro-F1 on val.
 
-**Camera views** (`segmentation/view_probe.py`).
+We classify every 5th frame. If the first 2 s of a shot are mostly FPV, the whole shot is FPV, even when the camera zooms or pans afterwards;
+otherwise it takes the majority view. `replay` covers tight zooms on the batter from the same end, which would otherwise look like a new ball.
+Cuts are sometimes missed, for example on a dissolve, so an FPV run of at least 1.2 s in the middle of another shot also starts a new shot.
 
-- **Classes:** `fpv` (the wide bowler's-end view), `wide_field`, `closeup`, `replay` and `graphics`.
-- **Model:** a logistic-regression head on frozen DINOv2-small features (CLS token + mean patch token, 768-d),
-  fitted on train matches (`scripts/fit_view_probe.py`). Frames labelled one at a time near cluster boundaries
-  count 3× in the loss. The regularisation strength was chosen on val by macro-F1 from 5 values.
-- **Per shot:** every 5th frame is classified. A shot whose **first 2 s** are mostly FPV is labelled FPV even if
-  the camera then zooms or pans; otherwise the shot takes its majority view. `replay` is its own class: a tight
-  zoom on the batter from the same end, which would otherwise look like a new delivery.
-- **Missed cuts:** a sustained FPV run of ≥ 1.2 s in the middle of a non-FPV shot starts a new shot. This
-  recovers deliveries hidden by dissolves or missed cuts.
-
-**Delivery windows** (`segmentation/windows.py`).
-
-- Each FPV shot of at least 1.2 s starts a window. It ends at the next FPV shot, or after 12 s.
-- Windows starting within 8 s of the previous one are dropped, to suppress replays of the same ball.
-- The FPV part of a window is capped at 8 s, so that a missed cut cannot turn a rain break into a "delivery".
+**Delivery windows** (`segmentation/windows.py`). Every FPV shot of at least 1.2 s opens a window, which closes at the next FPV shot or after 12 s.
+A window that starts less than 8 s after the previous one is dropped, because it is nearly always a replay of the same ball. The FPV part is capped at
+8 s. We added that cap after a missed cut turned a rain break into a 91-second "delivery".
 
 ### 4.2 [B] Person and role detection
 
@@ -419,17 +401,13 @@ corrected, so these numbers rank the models; they do not measure accuracy.
 
 ### 4.3 [B2] Tracking
 
-**Tracker:** BoT-SORT through Ultralytics (`configs/tracker_botsort.yaml`).
+We use BoT-SORT through Ultralytics (`configs/tracker_botsort.yaml`). Re-identification is on and reuses the detector's own features, so there is
+no extra network to run. Camera motion is compensated with sparse optical flow, which matters here because broadcast cameras pan and zoom all the
+time. Lost tracks are kept for 45 frames, about 1.5 s at 25–30 fps. The thresholds are 0.25 (high), 0.1 (low), 0.35 (new track) and 0.8 (match).
 
-- **ReID:** on, reusing the detector's features, so no extra network is needed.
-- **Camera-motion compensation:** sparse optical flow, because broadcast cameras pan and zoom.
-- **Track buffer:** 45 frames, about 1.5 s at 25–30 fps.
-- **Thresholds:** high 0.25, low 0.1, new track 0.35, match 0.8.
-
-**Tracks are reset at every shot cut.** A person seen from the bowler's end and then in a wide shot cannot be
-re-identified reliably across a cut. A wrong match across a cut is worse than a new ID, so track IDs are only
-meaningful within a shot. The ground-truth IDs do continue across cuts, so every cut inside a test clip costs us
-IDF1 (§5.4).
+Tracks are reset at every shot cut. We could not reliably tell that a person seen from the bowler's end is the same one who appears in the next wide
+shot, and a wrong match is worse than a new ID. So a track ID only means something within its shot. The ground-truth IDs do continue
+across cuts, so every cut inside a test clip costs us IDF1 (§5.4).
 
 ### 4.4 [B3] Role refinement
 
@@ -666,18 +644,16 @@ person checked the leg byes. The rules were fixed before any score was seen, and
 | main models only | 2 (4%) | 1–12% | 0 |
 | **with the second look (shipped)** | **16 (29%)** | 19–42% | **0** (at most 7%) |
 
-So the second look does help, even though it changed nothing on the main test, and it is careful: it raised no false alarm here. Seven of every ten
+So the second look does help, and it is careful: it raised no false alarm here. Seven of every ten
 leg byes are still missed. Half the balls in this test are leg byes, far more than in a match, so its numbers must not be
 compared with the F1 scores above.
 
 Class-balanced sampling is used in all our video training. We did not run a version without it, so we make no claim
 about its effect.
 
-Two causes are visible in the data:
-
-- **The evidence is rarely on screen.** In stills from 13 validation leg byes (12 frames each), the umpire's signal was
-  clear in one. The other cue, ball on pad rather than bat, is a few pixels for a few frames.
-- **Some windows end too early.** 31% of training leg-bye windows are shorter than 5 s, against 5% of wides and fours.
+Why is it so hard? Mostly because the evidence is not there. In stills from 13 validation leg byes (12 frames each), the umpire's signal was clear in
+one. The other clue, ball on pad rather than bat, is a few pixels for a few frames. Without either, a leg bye looks exactly like a quick single. Our windows also cut some of
+them short: 31% of training leg-bye windows are under 5 s, against 5% of wides and fours.
 
 ### 5.3 Detection and roles
 
@@ -776,50 +752,53 @@ model on purpose. The window problem and the doubtful label still count as error
 
 ## 7. Assumptions
 
-- The broadcast uses the **standard bowler's-end camera** for every live delivery. Deliveries shown only from
-  other angles are not found.
-- The umpire's signal, when given, is **shown in the follow-up shots** within 12 s of the delivery starting.
-- In the FPV view, the **pitch strip is visible** as a lighter strip inside green grass.
-- The score bug sits in the top or bottom 30% of the frame and stays in place within a video. This affects
-  labelling and masking only.
-- Video runs at a normal broadcast rate. Val and test matches run at 25, 29.97, 50 and 60 fps. Rules set in seconds adapt to
-  the rate; settings counted in frames were tuned for 25–30 fps (§8).
-- The same umpire signals apply across formats (Law 2.13); no format-specific signals are modelled.
+The system expects the standard camera behind the bowler for every live ball. A ball shown only from another angle will not be found. In that view the
+pitch has to be visible as a lighter strip inside green grass.
+
+We assume that when the umpire signals, the broadcast shows it within 12 s of the start of the delivery, and that the signals are those of Law 2.13
+in every format.
+
+The score bug is assumed to sit in the top or bottom 30% of the picture and to stay put within a video. Only the labelling and the masking depend on this.
+
+Video should run at a normal broadcast rate. Our val and test matches run at 25, 29.97, 50 and 60 fps. Rules given in seconds adapt to the rate, but a few
+settings count frames and were tuned for 25–30 fps (§8).
 
 ## 8. Limitations
 
-- **Small, unbalanced data.** Leg byes are rare in real cricket, and the test set is 6 matches, so per-class
-  scores for rare classes come with wide uncertainty. Supports are reported with every number.
-- **Leg bye is not solved.** Examples are scarce and the deciding cues are rarely visible. A lower threshold, a stronger
-  umpire signal and a second-stage classifier did not help on validation. A second set of models trained on more matches did (§5.2), but most leg byes are still missed.
-- **Deliveries in fast-cut highlights are missed.** We find 44 of 86 in the highlights test video, against 164 of 168 in the
-  five full matches. The likely cause is the 8 s minimum gap that stops replays being counted twice. We left it alone, as
-  changing it would also move the windows our labels are tied to.
-- **Labels from broadcast cues.**
-  - Training labels were not checked by a person. They come from Cricsheet through the score-bug text, and can be wrong when
-    the alignment slips or the window is a replay.
-  - Videos whose score bug could not be read give no training labels: 8 of the 21
-    train videos, including all BBL ones and the one MLC match. Training data therefore covers fewer broadcasters than §3.1.
-  - Validation labels are partly unchecked Cricsheet labels too, so model selection and fusion rest partly on them.
-- **The test labels were not made blind.** One person checked them all, but most outcomes, roles and track IDs were first
-  suggested by the annotation model (§3.3, §3.4). There was no second reviewer, so the label error rate is not known.
-- **The test set over-represents events.** It holds every weak-labelled event window but only a 25%
-  sample of the others. Per-class precision and recall are valid on it, but overall accuracy and the precision of
-  rare classes would be lower on a full match, where normal deliveries dominate. An event the weak labeller
-  missed is only reviewed if it falls in the 25% sample.
-- **Model-made camera-view labels.** The view classifier was trained on labels made with the annotation model's help (§3.5).
-- **Wickets and no-balls** are labelled but not output classes: they map to *normal*. A no-ball that is also hit
-  for four is labelled by its extras type.
-- **Role geometry depends on the pitch finder.** Pitches that are green or worn, low light, or unusual camera
-  framing can defeat it. Outside the FPV view, roles depend on the fine-tuned detector alone.
-- **Frame-rate mismatch.** Two test matches run faster than 30 fps (`nz_sl_t20i3_2023` at 50, `mlc26_wf_miny` at 60). Settings
-  counted in frames, such as the 45-frame track buffer and the every-5th-frame view check, cover less time on them.
-- **Some windows do not show the whole ball.** 20 of 399 reviewed val windows and 30 of 523 test windows are shorter than 5 s.
-  Some end before the result is visible; others open after the ball has been played.
-- **Track IDs reset at every shot cut**, so the same player gets a new ID after each cut.
-- **The umpire candidate is the largest person.** On a close-up of a batter or fielder, the signal stream reads
-  the wrong person.
-- **Women's cricket** is 4 of 21 train matches, none of the val matches and 1 test match.
+**Leg byes are not solved.** There are few examples, and what decides them is rarely on screen. A lower threshold, a stronger umpire signal and a
+second-stage classifier on frozen features did not help on validation. A second set of models trained on more matches did (§5.2), but most leg byes are still missed.
+
+**The data is small and unbalanced.** The test set is 6 matches, and leg byes are rare in real cricket, so the scores of the rare classes are uncertain. We
+give the number of examples with every score for that reason.
+
+**Fast-cut highlights lose deliveries.** We find 44 of 86 in the highlights test video, against 164 of 168 in the five full matches. The likely cause is the
+8 s minimum gap that stops replays from counting twice. We left it alone, because changing it would also move the windows our labels are tied to.
+
+**The training labels were not checked by a person.** They come from Cricsheet through the score-bug text, and can be wrong when the alignment slips or
+the window is a replay. In 8 of the 21 round-1 train videos the score bug could not be read, including all the BBL ones and the one MLC match, so they give no training
+labels and the training data covers fewer broadcasters than §3.1 suggests. Some validation labels are unchecked Cricsheet labels too, and model selection rests partly on them.
+
+**The test labels were not made blind.** One person checked them all, but most outcomes, roles and track IDs were first suggested by the annotation model
+(§3.3, §3.4). Nobody reviewed them a second time, so we do not know their error rate. While looking at the failures we found one label that is probably wrong (§6).
+The camera-view labels were made with the same model's help (§3.5).
+
+**The test set has more events than a real match.** It holds every window the weak labels called an event, but only a 25% sample of the others. Precision
+and recall per class are valid on it. On a full match, where ordinary balls dominate, overall accuracy and the precision of the rare classes would be different, and
+the precision lower. An event the weak labels missed is only reviewed if it falls in the 25% sample.
+
+**Some windows do not show the whole ball.** 20 of the 399 reviewed val windows and 30 of the 523 test windows are shorter than 5 s. Some end before the
+result is visible, others open after the ball has been played.
+
+**Wickets and no-balls are not outputs.** They are labelled, but map to *normal*. A no-ball that is also hit for four is labelled by its extras type.
+
+Smaller points:
+
+- Two test matches run faster than 30 fps (`nz_sl_t20i3_2023` at 50, `mlc26_wf_miny` at 60). Settings counted in frames, such as the 45-frame track buffer
+  and the every-5th-frame view check, cover less time on them.
+- Track IDs restart at every shot cut, so the same player gets a new ID after each one.
+- The umpire-signal stream takes the largest person as the umpire, so on a close-up of a batter it reads the wrong person.
+- Outside the bowler's-end view, roles depend on the fine-tuned detector alone, and on close-ups it often calls the umpire *other*.
+- Women's cricket is 4 of the 21 round-1 train matches, none of the val matches and 1 test match.
 
 ## 9. Improvements made during development
 
@@ -847,19 +826,16 @@ model on purpose. The window problem and the doubtful label still count as error
 
 ## 10. Future work
 
-- **Ball tracking**, so wides and leg byes can be detected without relying on the umpire's signal.
-- **Batter-pad contact detection** and run detection, to separate leg byes from byes and runs.
-- **Commentary text as a filter.** Public ball-by-ball commentary often says how a leg bye happened ("wears it on the pads"). Matched to our videos, it could
-  pick training balls where the contact is clear.
-- **Wickets and no-balls** as output classes (already labelled).
-- **Re-identification across shot cuts**, using kit colour and shirt numbers.
-- **Multi-camera fusion** where several broadcast angles are available.
-- **Edge deployment** for EdgeFleet-style hardware:
-  - TensorRT or ONNX export with INT8 quantisation of the detector and pose model;
-  - running the detector only inside delivery windows, which the pipeline already supports;
-  - a lighter video backbone (X3D-S or a distilled VideoMAE);
-  - a commercially licensed video backbone, since the VideoMAE checkpoint used here is CC-BY-NC-4.0.
-- **Independent, blind labelling** of the test set by a second person, and checks of leg byes and view labels.
+The first thing we would add is **ball tracking**, so that wides and leg byes no longer depend on seeing the umpire. Detecting the contact between ball and pad, and
+whether the batters run, would separate leg byes from ordinary runs. Public ball-by-ball commentary could help to build the training set for that: it often says how a leg bye
+happened ("wears it on the pads"), so it could pick out the balls where the contact is clear.
+
+Wickets and no-balls are already labelled and could become output classes. Kit colour and shirt numbers could carry a player's ID across shot cuts, and several
+camera angles could be combined where a broadcaster provides them. The test set should also be labelled again, blind, by a second person.
+
+To run on EdgeFleet-style hardware, the detector and pose model would go to TensorRT or ONNX with INT8 weights. The pipeline already runs the detector only
+inside delivery windows, which saves most of the work. The video model would need a lighter backbone (X3D-S or a distilled VideoMAE), and for commercial use
+one with a different licence, because our VideoMAE checkpoint is CC-BY-NC-4.0.
 
 ## 11. Acknowledgements and references
 
