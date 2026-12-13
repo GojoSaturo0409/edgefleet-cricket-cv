@@ -25,7 +25,7 @@ from select_legbye import GRID, LB, f1s, load  # noqa: E402
 from select_system import fuse  # noqa: E402
 
 W, T0 = 0.5, 0.5
-LOOKS = ("r2x", "r7", "r3x", "r2x+r7", "r9")
+LOOKS = ("r2x", "r7", "r3x", "r2x+r7", "r10", "r11")
 
 
 def flip(base, score, t):

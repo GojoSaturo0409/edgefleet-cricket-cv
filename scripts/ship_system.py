@@ -56,8 +56,8 @@ def main() -> None:
     S = [d for r in c["look"].split("+") for d in seeds("video", r)]
     assert len(V) == len(G) == 3 and len(S) in (3, 6)
     copy_half(V, a.models / "videomae_outcome", {"round": c["main"], "extend_clip": c["main"][-1] in "xs7"})
-    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "extend_clip": c["look"][-1] in "xs579",
-                                                  "max_s": 18.0 if c["look"] == "r5" else 12.0, "val": c})
+    copy_half(S, a.models / "leg_bye_final", {"round": c["look"], "threshold": c["threshold"], "extend_clip": c["look"] in ("r2x", "r3x", "r3s", "r7", "r2x+r7", "r10", "r11"),
+                                                  "max_s": 14.0 if c["look"] == "r11" else 12.0, "val": c})
     shutil.rmtree(a.models / "pose_gru", ignore_errors=True)
     for d in G:
         (a.models / "pose_gru" / d.name).mkdir(parents=True)

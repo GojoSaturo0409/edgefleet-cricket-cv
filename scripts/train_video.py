@@ -35,7 +35,7 @@ from cricketcv.config import seed_everything  # noqa: E402
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULTS = dict(seed=0, backbone="MCG-NJU/videomae-base-finetuned-kinetics", n_fpv=6, n_follow=10, size=224,
                 epochs=20, batch=4, accum=4, lr=5e-5, head_lr=1e-3, layer_decay=0.75, weight_decay=0.05,
-                label_smoothing=0.1, warmup_epochs=2, mask_scorebug=True, freeze_backbone=False, workers=6,
+                label_smoothing=0.1, focal=0.0, warmup_epochs=2, mask_scorebug=True, freeze_backbone=False, workers=6,
                 train_jitter_clips=3, patience=6, grad_ckpt=True, cache_only=False,
                 epoch_samples=5000)  # windows drawn per epoch (class-balanced), at most the whole train set
 
@@ -261,7 +261,12 @@ def main() -> None:
     steps_per_epoch = max(1, len(dl) // cfg.accum)
     total, warm = cfg.epochs * steps_per_epoch, cfg.warmup_epochs * steps_per_epoch
     # Class-balanced sampling already handles imbalance; keep CE unweighted + label smoothing.
-    crit = torch.nn.CrossEntropyLoss(label_smoothing=cfg.label_smoothing)
+    ce = torch.nn.CrossEntropyLoss(label_smoothing=cfg.label_smoothing, reduction="none")
+
+    def crit(z, t):   # focal=gamma > 0: focal loss, clips the model already gets right count less
+        w = (1 - torch.softmax(z, -1).gather(1, t[:, None])[:, 0]) ** cfg.focal if cfg.focal else 1.0
+        return (w * ce(z, t)).mean()
+
     scaler = torch.cuda.amp.GradScaler()
     a.out.mkdir(parents=True, exist_ok=True)
     best, bad, step, hist = -1.0, 0, 0, []

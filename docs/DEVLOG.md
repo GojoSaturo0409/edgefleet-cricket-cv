@@ -154,3 +154,8 @@ Outside reviewers suggested separating the cues. What we tried, all compared on 
   not be labelled and trained on before the stop. One CPL video failed to download as well: 20 matches are left for `val2`.
 - **Separate leg-bye test with the shipped system, 20:00:** 16 of 55 leg byes found (29%, 95% interval 19 to 42%), no false alarm on 55 singles. The version before the
   seeds were averaged found 17 of 55. Not used for any choice.
+- **Two last candidates, added 20:15.** No model had been run on the CPL matches yet. Both are second looks and follow the same rule.
+  - `r10`: the `r7` setup (same starting models, same clips with hard negatives) with focal loss (gamma 2, no label smoothing). This replaces the note of 19:25 that focal loss would not be run.
+  - `r11`: `r7` trained on with 2 frames of the bowler's-end shot and 14 of what follows, up to 14 s after the start (before: 6 and 10, up to 12 s). A knee tap lasts about a second
+    and the models saw about one frame per second, so they can miss it.
+- The version before this was tagged `submission-v1`, so there is always one that can be handed in.
